@@ -109,7 +109,7 @@ export default function DashboardPage() {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-base font-bold tracking-tight text-[#1c1d22]">
-              Daftar Lot Panen Masuk
+              Daftar Lot Panen Masuk emang iya
             </h2>
             <p className="mt-0.5 text-[11px] text-gray-400">
               Enam lot terbaru beserta status alokasi hilirisasi.
