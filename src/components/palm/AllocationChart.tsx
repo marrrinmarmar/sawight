@@ -28,7 +28,7 @@ export function AllocationChart({ stats }: { stats: PalmStats | null }) {
   );
 
   return (
-    <div className="stat-card-shadow flex flex-col rounded-[1.5rem] bg-white p-5">
+    <div className="stat-card-shadow flex min-w-0 flex-col rounded-[1.5rem] bg-white p-5">
       <h3 className="text-base font-bold tracking-tight text-[#1c1d22]">
         Proporsi Alokasi Hasil Panen
       </h3>
@@ -36,7 +36,7 @@ export function AllocationChart({ stats }: { stats: PalmStats | null }) {
         Sebaran kategori alokasi seluruh lot yang terdaftar.
       </p>
 
-      <div className="mt-2 h-64">
+      <div className="mt-2 h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie

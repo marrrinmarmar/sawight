@@ -41,7 +41,7 @@ export function FfaHoldScatter({ batches }: { batches: PalmBatch[] }) {
   }));
 
   return (
-    <div className="stat-card-shadow flex flex-col rounded-[1.5rem] bg-white p-5">
+    <div className="stat-card-shadow flex min-w-0 flex-col rounded-[1.5rem] bg-white p-5">
       <h3 className="text-base font-bold tracking-tight text-[#1c1d22]">
         Korelasi Hold Time vs Kadar FFA (%)
       </h3>
@@ -49,7 +49,7 @@ export function FfaHoldScatter({ batches }: { batches: PalmBatch[] }) {
         Semakin lama penyimpanan, semakin tinggi degradasi asam lemak bebas.
       </p>
 
-      <div className="mt-2 h-64">
+      <div className="mt-2 h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#f0f1ed" />

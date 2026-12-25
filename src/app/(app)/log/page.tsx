@@ -129,7 +129,9 @@ export default function LabPage() {
         } catch (err) {
             console.error(err);
         } finally {
-            if (!isBackground) setLoadingList(false);
+            if (!isBackground) {
+                setLoadingList(false);
+            }
         }
     }, []);
 

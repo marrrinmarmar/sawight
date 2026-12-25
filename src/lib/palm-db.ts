@@ -78,6 +78,12 @@ function saveBatches(batches: PalmBatch[]): boolean {
   }
 }
 
+function persistBatches(batches: PalmBatch[]) {
+  if (!saveBatches(batches)) {
+    throw new Error("Gagal menyimpan perubahan ke data/batches.json.");
+  }
+}
+
 function getAll(): PalmBatch[] {
   return loadBatches();
 }
@@ -121,7 +127,7 @@ function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluatio
 
   // Prepend to list
   batches.unshift(newBatch);
-  saveBatches(batches);
+  persistBatches(batches);
   return newBatch;
 }
 
@@ -167,7 +173,7 @@ function createFromPengelola(data: {
   };
 
   batches.unshift(newBatch);
-  saveBatches(batches);
+  persistBatches(batches);
   return newBatch;
 }
 
@@ -180,7 +186,7 @@ function updateBatch(batchId: string, patch: Partial<PalmBatch>): PalmBatch | nu
     ...batches[index],
     ...patch,
   };
-  saveBatches(batches);
+  persistBatches(batches);
   return batches[index];
 }
 
@@ -188,13 +194,13 @@ function remove(batchId: string): boolean {
   const batches = loadBatches();
   const filtered = batches.filter((b) => b.batch_id !== batchId);
   if (filtered.length === batches.length) return false;
-  saveBatches(filtered);
+  persistBatches(filtered);
   return true;
 }
 
 function reset(factoryBatches?: PalmBatch[]): PalmBatch[] {
   const factory = factoryBatches?.length ? factoryBatches : getFactoryBatches();
-  saveBatches(factory);
+  persistBatches(factory);
   return [...factory];
 }
 

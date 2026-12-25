@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RotateCcw, Search } from "lucide-react";
-import { BatchTable, CategoryBadge } from "@/components/palm/BatchTable";
+import { BatchTable, BatchTableSkeleton, CategoryBadge } from "@/components/palm/BatchTable";
 import { deleteBatch, listBatches, resetBatches } from "@/lib/api-client";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 
 export default function BatchesPage() {
@@ -21,7 +22,9 @@ export default function BatchesPage() {
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (!isBackground) {
+        setLoading(false);
+      }
     }
   }, [search]);
 
@@ -115,18 +118,24 @@ export default function BatchesPage() {
         {/* Filter chips */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-[#1c1d22] px-2.5 py-1 text-[11px] font-bold text-white">
-            {counts.total} lot total
+            {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : counts.total} lot total
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
             <span className="size-1.5 rounded-full bg-emerald-600" />
-            {counts.dispatched} Telah Terdistribusi
+            {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : counts.dispatched} Telah Terdistribusi
           </span>
           <CategoryBadge category="CPO_DEFAULT" />
-          <span className="text-[11px] font-bold text-[#65a30d]">{counts.cpo}</span>
+          <span className="text-[11px] font-bold text-[#65a30d]">
+            {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : counts.cpo}
+          </span>
           <CategoryBadge category="BIO_ECO_FRIENDLY" />
-          <span className="text-[11px] font-bold text-blue-600">{counts.bio}</span>
+          <span className="text-[11px] font-bold text-blue-600">
+            {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : counts.bio}
+          </span>
           <CategoryBadge category="OTHER_PRODUCTS" />
-          <span className="text-[11px] font-bold text-orange-600">{counts.other}</span>
+          <span className="text-[11px] font-bold text-orange-600">
+            {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : counts.other}
+          </span>
         </div>
 
         {flash && (
@@ -136,8 +145,8 @@ export default function BatchesPage() {
         )}
 
         {loading ? (
-          <div className="flex h-40 items-center justify-center text-sm text-gray-300">
-            <Loader2 className="mr-2 size-5 animate-spin text-[#84cc16]" /> Memuat inventaris...
+          <div className="mt-4">
+            <BatchTableSkeleton rows={5} />
           </div>
         ) : (
           <div className="mt-4">

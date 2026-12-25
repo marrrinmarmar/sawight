@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { listBatches, patchBatch, analyzeSample } from "@/lib/api-client";
 import { CoaStamp } from "@/components/palm/CoaStamp";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 import type { PalmEvaluation } from "@/lib/palm-engine";
 
@@ -85,7 +86,9 @@ export default function LabPage() {
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isBackground) setLoadingList(false);
+      if (!isBackground) {
+        setLoadingList(false);
+      }
     }
   }, []);
 
@@ -196,13 +199,27 @@ export default function LabPage() {
               <p className="text-[10px] text-gray-400">Pilih batch untuk input hasil uji lab</p>
             </div>
             <span className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-[10px] font-bold text-gray-600">
-              {batches.length} Batch
+              {loadingList ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : batches.length} Batch
             </span>
           </div>
 
           <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
             {loadingList ? (
-              <div className="py-8 text-center text-xs text-gray-400">Memuat antrean...</div>
+              <div className="space-y-2 py-1" role="status" aria-live="polite">
+                <span className="sr-only">Memuat antrean lab</span>
+                {Array.from({ length: 4 }, (_, index) => (
+                  <div key={index} className="rounded-2xl bg-[#f8f9f6] p-3.5">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                    <div className="mt-3 flex gap-3">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : batches.length === 0 ? (
               <div className="py-8 text-center text-xs text-gray-400">Belum ada batch dari pengelola.</div>
             ) : (

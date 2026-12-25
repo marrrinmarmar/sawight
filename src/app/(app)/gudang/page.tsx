@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { listBatches, patchBatch } from "@/lib/api-client";
 import { CoaStamp } from "@/components/palm/CoaStamp";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 
 const CATEGORY_TABS = [
@@ -27,6 +28,18 @@ const CATEGORY_TABS = [
   { id: "CPO_DEFAULT", label: "CPO Pangan (Super CPO)" },
   { id: "BIO_ECO_FRIENDLY", label: "Biodiesel / Eco" },
   { id: "OTHER_PRODUCTS", label: "Oleokimia / Non-Bio" },
+];
+
+const WAREHOUSE_SKELETON_WIDTHS = [
+  "w-8",
+  "w-24",
+  "w-28",
+  "w-12",
+  "w-12",
+  "w-10",
+  "w-24",
+  "w-20",
+  "w-16",
 ];
 
 export default function GudangPage() {
@@ -76,7 +89,9 @@ export default function GudangPage() {
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (!isBackground) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -202,12 +217,36 @@ export default function GudangPage() {
             </p>
           </div>
           <span className="rounded-lg bg-[#f4f7ee] px-2.5 py-1 font-mono text-xs font-bold text-[#65a30d]">
-            Total {fifoBatches.length} Lot Siap
+            Total {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : fifoBatches.length} Lot Siap
           </span>
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-xs text-gray-400">Memuat stok gudang...</div>
+          <div className="overflow-x-auto" role="status" aria-live="polite">
+            <span className="sr-only">Memuat stok gudang</span>
+            <table className="w-full min-w-[780px] text-left">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  {WAREHOUSE_SKELETON_WIDTHS.map((width, index) => (
+                    <th key={index} className="px-3 py-3">
+                      <Skeleton className={`h-3 ${width}`} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 5 }, (_, row) => (
+                  <tr key={row} className="border-b border-gray-50">
+                    {WAREHOUSE_SKELETON_WIDTHS.map((width, column) => (
+                      <td key={column} className="px-3 py-3">
+                        <Skeleton className={`h-3 ${width}`} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : fifoBatches.length === 0 ? (
           <div className="py-12 text-center text-xs text-gray-400">
             Tidak ada batch yang telah diverifikasi lab untuk kategori ini.

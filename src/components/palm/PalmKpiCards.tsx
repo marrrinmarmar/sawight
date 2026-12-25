@@ -24,6 +24,7 @@ import {
   YAxis,
 } from "recharts";
 import type { PalmBatch, PalmStats } from "@/lib/palm-db";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type KpiKey = "batches" | "tonnage" | "ffa" | "holding";
 type TimeframeKey = "day" | "week" | "month" | "year";
@@ -31,9 +32,10 @@ type TimeframeKey = "day" | "week" | "month" | "year";
 interface PalmKpiCardsProps {
   stats: PalmStats | null;
   batches?: PalmBatch[];
+  loading?: boolean;
 }
 
-export function PalmKpiCards({ stats, batches = [] }: PalmKpiCardsProps) {
+export function PalmKpiCards({ stats, batches = [], loading = false }: PalmKpiCardsProps) {
   const [selectedKpi, setSelectedKpi] = useState<KpiKey | null>(null);
   const [timeframe, setTimeframe] = useState<TimeframeKey>("week");
 
@@ -247,7 +249,11 @@ export function PalmKpiCards({ stats, batches = [] }: PalmKpiCardsProps) {
               </span>
               <div className="min-w-0">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl font-bold tracking-tight text-[#1c1d22]">{value}</span>
+                  {loading ? (
+                    <Skeleton className="h-6 w-14" />
+                  ) : (
+                    <span className="text-xl font-bold tracking-tight text-[#1c1d22]">{value}</span>
+                  )}
                   <span className="text-[10px] font-semibold text-gray-400">{unit}</span>
                 </div>
                 <p className="truncate text-[11px] text-gray-500">{label}</p>
@@ -311,9 +317,13 @@ export function PalmKpiCards({ stats, batches = [] }: PalmKpiCardsProps) {
             {/* Timeframe Switcher Tabs & Quick Metrics */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black tracking-tight text-[#1c1d22]">
-                  {activeKpiObj?.value}
-                </span>
+                {loading ? (
+                  <Skeleton className="h-8 w-16" />
+                ) : (
+                  <span className="text-2xl font-black tracking-tight text-[#1c1d22]">
+                    {activeKpiObj?.value}
+                  </span>
+                )}
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
                   {activeKpiObj?.unit}
                 </span>

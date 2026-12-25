@@ -16,6 +16,7 @@ import {
   FileCheck
 } from "lucide-react";
 import { createPengelolaBatch, listBatches } from "@/lib/api-client";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 
 const KEBUN_LIST = [
@@ -46,6 +47,7 @@ export default function PengelolaPage() {
   const [successBatch, setSuccessBatch] = useState<PalmBatch | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [recentBatches, setRecentBatches] = useState<PalmBatch[]>([]);
+  const [initialLoad, setInitialLoad] = useState(true);
 
   // Generator Batch ID otomatis standar LOT-YYYYMMDD-HHMM dan sinkronisasi jam perangkat
   const generateNewBatchId = useCallback(() => {
@@ -115,6 +117,8 @@ export default function PengelolaPage() {
       setRecentBatches(data.slice(0, 8));
     } catch (err) {
       console.error(err);
+    } finally {
+      setInitialLoad(false);
     }
   }, []);
 
@@ -432,7 +436,20 @@ export default function PengelolaPage() {
               <Boxes className="size-4 text-gray-400" />
             </div>
             <div className="divide-y divide-gray-100">
-              {recentBatches.length === 0 ? (
+              {initialLoad ? (
+                Array.from({ length: 4 }, (_, index) => (
+                  <div key={index} className="space-y-2 px-2.5 py-3">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-3 w-36" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                ))
+              ) : recentBatches.length === 0 ? (
                 <div className="py-6 text-center text-xs text-gray-400">Belum ada batch tercatat.</div>
               ) : (
                 recentBatches.slice(0, 5).map((b, idx) => (
