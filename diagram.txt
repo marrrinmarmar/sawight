@@ -1,5 +1,5 @@
 PETA KERJA DAN DIAGRAM ARSITEKTUR SAWIGHT
-Tanggal analisis: 2026-12-25
+Tanggal analisis: 2026-12-26
 
 1. RINGKASAN SISTEM
 ==================
@@ -11,11 +11,14 @@ Teknologi utama:
 - Frontend dan API internal: Next.js 16, React 19, TypeScript
 - API integrasi eksternal: dua endpoint berversi dengan API key
 - Styling/UI: Tailwind CSS 4, Radix UI, shadcn, Lucide, Recharts
+- Layout UI responsif untuk desktop, tablet, dan ponsel
 - AI/backend terpisah: Python FastAPI, Pandas, scikit-learn
 - Model ML: RandomForestClassifier dalam joblib
 - Penyimpanan aktif Next.js: data/batches.json
 - Penyimpanan analitik Python: PostgreSQL melalui SQLAlchemy
+- Audit log Next.js/Python: event JSON terpisah di data/activity-logs/
 - Migrasi penyimpanan batch bersama ke SQL: tugas tertunda di TASK_LOG.md
+- Launcher Python Windows: ai-service/run-local.cmd
 - Integrasi eksternal opsional: Gemini dan n8n
 
 
@@ -38,6 +41,7 @@ Teknologi utama:
 |   |   |   `-- settings/page.tsx   Status engine dan standar industri
 |   |   `-- api/
 |   |       |-- analysis/route.ts   Proxy evaluasi ke Python AI
+|   |       |-- activity-logs/route.ts GET/DELETE audit log lokal
 |   |       |-- stats/route.ts      Statistik agregat dari store JSON
 |   |       |-- batch/
 |   |       |   |-- route.ts        GET list, POST intake/evaluasi
@@ -55,6 +59,7 @@ Teknologi utama:
 |       |-- palm-db.ts              Penyimpanan file JSON dan fungsi statistik
 |       |-- palm-engine.ts          Klasifikasi aturan + integrasi Gemini
 |       |-- python-client.ts        HTTP client ke FastAPI Python
+|       |-- activity-log.ts         Tulis/baca/hapus event audit JSON
 |       |-- n8n-client.ts           Integrasi webhook n8n opsional
 |       |-- integration-api.ts      API key, validasi body, warna dan prefix COA
 |       |-- user-role-context.tsx   Switch role dan kontrol navigasi
@@ -64,12 +69,15 @@ Teknologi utama:
 |   |-- app.py                      FastAPI: endpoint health dan analisis
 |   |-- db.py                       PostgreSQL init/save/fetch training data
 |   |-- train.py                    Training RandomForest dari DB atau fallback JSON
+|   |-- activity_log.py             Logger event Python ke store audit bersama
+|   |-- run-local.cmd               Launcher mandiri Python untuk Windows
 |   |-- models/palm_classifier.joblib
 |   `-- requirements.txt
 |
 |-- data/
 |   |-- batches.json                Live store aplikasi Next.js
-|   `-- factory.json                Data awal untuk reset dan fallback ML
+|   |-- factory.json                Data awal untuk reset dan fallback ML
+|   `-- activity-logs/              Event audit JSON (di-ignore Git)
 |
 |-- public/                         Logo dan aset statis
 |-- package.json                   Skrip Next.js dan dependensi TypeScript
@@ -108,6 +116,7 @@ flowchart LR
     AC --> BA[/api/batch]
     AC --> AS[/api/analysis]
     AC --> ST[/api/stats]
+    UI --> AL[/api/activity-logs GET/DELETE]
 
     EXT[Server integrator] -->|HTTPS + API key| INT[Integration API v1]
     INT --> INTAKE[POST /intake]
@@ -122,6 +131,7 @@ flowchart LR
     BA --> PY1[python-client.ts]
     AS --> PY1
     PY1 -->|HTTP 127.0.0.1:8000| PY[FastAPI app.py]
+    PY1 -->|Fallback bila Python gagal| TS[TypeScript rule engine]
 
     PY --> RULE[Aturan SNI/PORAM<br/>+ kalkulasi nilai/CO2]
     PY --> ML[RandomForest joblib]
@@ -129,10 +139,17 @@ flowchart LR
     ML -->|Training| TR[train.py]
     TR -->|Dataset utama| DBS
     TR -->|Fallback| FACT[data/factory.json]
+    PY --> PYLOG[activity_log.py]
+    TR --> PYLOG
+    TS --> TSLOG[activity-log.ts]
+    AL --> TSLOG
+    PYLOG --> LOGS[(data/activity-logs/*.json)]
+    TSLOG --> LOGS
 
     RULE --> REP[Laporan evaluasi]
     ML --> CONF[Probabilitas kelas]
-    CONF --> REP
+    CONF -->|Kalibrasi confidence saja| REP
+    TS --> REP
     REP --> PY
     PY --> PY1
     PY1 --> BA
@@ -167,10 +184,13 @@ Tahap 2 - LABORATORIUM
 5. FastAPI:
    - Menjalankan aturan klasifikasi SNI/PORAM.
    - Menjalankan model joblib jika tersedia.
-   - Menggabungkan confidence rule dan ML.
+   - Mencatat sumber analisis, status penggunaan ML, kelas prediksi, dan confidence.
+   - Menggabungkan confidence rule dan ML; rekomendasi utama tetap dipilih aturan Python.
    - Menghasilkan rekomendasi, kategori, nilai, CO2, dan action_steps.
    - Menyimpan hasil ke PostgreSQL palm_batches.
-6. Lab menerima evaluasi, membuat nomor COA, lalu PATCH batch:
+6. Jika Python gagal/timeout, Next.js memakai fallback aturan TypeScript dan
+   mencatat bahwa hasil berasal dari fallback.
+7. Lab menerima evaluasi, membuat nomor COA, lalu PATCH batch:
    status = READY_WAREHOUSE
    lab_tested_at, lab_analyst, lab_certificate_no.
 
@@ -243,13 +263,15 @@ Training:
 4. Warna diencode dengan OneHotEncoder.
 5. RandomForestClassifier dilatih dengan 100 pohon.
 6. Model disimpan ke ai-service/models/palm_classifier.joblib.
+7. Event training mencatat sumber dataset, jumlah sampel, dan status berhasil/gagal.
 
 Inference:
 1. FastAPI memuat joblib.
 2. Input dikirim sebagai pandas DataFrame.
 3. predict_proba() mengambil kelas dengan probabilitas tertinggi.
-4. Confidence akhir = 70% confidence rule + 30% confidence ML.
-5. Jika model/fitur bermasalah, analisis tetap berjalan tanpa ML.
+4. Kategori/rekomendasi final masih ditentukan oleh aturan di Python.
+5. Confidence akhir = 70% confidence rule + 30% confidence ML.
+6. Jika model/fitur bermasalah, analisis tetap berjalan tanpa ML dan kegagalannya dicatat.
 
 
 7. LAPISAN API INTERNAL
@@ -272,6 +294,13 @@ DELETE /api/batch/[id]
 
 POST /api/batch/reset
 - Mengembalikan data/batches.json ke isi data/factory.json.
+
+GET /api/activity-logs
+- Mengembalikan hingga 500 event audit terbaru dari data/activity-logs/.
+
+DELETE /api/activity-logs
+- Menerima daftar ID log terpilih (maksimal 500) dan menghapus hanya event tersebut.
+- UI meminta konfirmasi; event bahwa penghapusan terjadi tetap dicatat.
 
 
 7B. API INTEGRASI EKSTERNAL
@@ -334,7 +363,8 @@ Gudang:
 - Tanggung jawab FIFO, status distribusi, dan pengeluaran.
 
 Catatan: kontrol role saat ini bersifat navigasi/UI dan belum terbukti sebagai
-autentikasi backend. Endpoint API Next.js tidak memvalidasi identitas atau role.
+autentikasi backend. Halaman /log ditampilkan dalam mode Super Admin, tetapi
+endpoint API Next.js tidak memvalidasi identitas atau role.
 
 
 9. INTEGRASI DAN FALLBACK
@@ -375,6 +405,10 @@ FastAPI:
   pip install -r requirements.txt
   uvicorn app:app --reload --port 8000
 
+Windows launcher mandiri:
+  ai-service\run-local.cmd
+  # Mode lokal mengisolasi PostgreSQL; hasil analisis tidak dipersist ke DB.
+
 Training model:
   cd ai-service
   python train.py
@@ -397,6 +431,10 @@ Variabel penting:
 - Pembatasan role saat ini bersifat client-side dengan localStorage.
 - Model ML berada pada fungsi cross-check, sedangkan rekomendasi utama terutama
   ditentukan aturan per detik/fisokimia pada FastAPI maupun TypeScript.
+- Halaman /log mencatat aktivitas batch, sumber analisis, event ML/training,
+  dan error. Event Python dan Next.js berbagi file JSON per event.
+- Penghapusan log hanya menghapus ID terpilih dan mempertahankan event audit
+  penghapusan; data batch tidak ikut dihapus.
 - .next dan node_modules adalah artefak build/dependency, bukan source of truth.
 - tsconfig.tsbuildinfo adalah cache TypeScript yang dapat diregenerasi.
 - __pycache__ adalah cache Python yang dapat diabaikan.

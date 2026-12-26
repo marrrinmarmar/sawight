@@ -456,8 +456,8 @@ export default function SimulatorPage() {
             </div>
 
             {/* Dokumen Surat Keputusan */}
-            <div className="stat-card-shadow rounded-[1.5rem] bg-white p-6">
-              <div className="rounded-2xl border-2 border-dashed border-gray-200 p-6">
+            <div className="stat-card-shadow rounded-[1.5rem] bg-white p-4 sm:p-6">
+              <div className="rounded-2xl border-2 border-dashed border-gray-200 p-4 sm:p-6">
                 <div className="text-center">
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
                     PalmQual-AI · Bio-Refinery Nasional

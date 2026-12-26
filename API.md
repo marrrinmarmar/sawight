@@ -209,3 +209,28 @@ disk persisten. Pada deployment serverless, filesystem lokal bukan penyimpanan
 permanen; migrasi ke database bersama harus diselesaikan sebelum mengandalkan
 data API sebagai penyimpanan produksi jangka panjang. Tugas migrasi tersebut
 dicatat di `TASK_LOG.md`.
+
+## API internal — Audit log
+
+Endpoint berikut dipakai oleh halaman Log internal, bukan bagian dari kontrak
+integrasi eksternal `/api/integrations/v1`:
+
+```http
+GET    /api/activity-logs
+DELETE /api/activity-logs
+```
+
+`GET` mengembalikan paling banyak 500 event terbaru dari `data/activity-logs/`.
+`DELETE` menerima ID log yang dipilih (maksimal 500 per request):
+
+```json
+{
+  "ids": ["LOG-<timestamp>-<uuid>"]
+}
+```
+
+Penghapusan mencakup hanya event dengan ID yang dikirim. UI meminta konfirmasi
+sebelum mengirim request; event audit baru tetap mencatat bahwa penghapusan
+terjadi. Mode Super Admin saat ini hanya pembatasan tampilan sisi client dan
+endpoint ini belum memakai autentikasi server. Jangan mengekspos endpoint ini
+ke jaringan publik sebelum menambahkan autentikasi dan otorisasi server-side.

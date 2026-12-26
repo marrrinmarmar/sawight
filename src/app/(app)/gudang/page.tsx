@@ -152,7 +152,7 @@ export default function GudangPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Info */}
-      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#222a27] p-6 text-white md:flex-row md:items-center">
+      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#222a27] p-4 text-white sm:p-6 md:flex-row md:items-center">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#84cc16]/20 px-3 py-1 text-xs font-bold text-[#a3e635]">
             <Boxes className="size-3.5" />
@@ -208,7 +208,7 @@ export default function GudangPage() {
       </div>
 
       {/* Tabel Inventori Gudang FIFO */}
-      <div className="stat-card-shadow rounded-[1.75rem] bg-white p-6">
+      <div className="stat-card-shadow rounded-[1.75rem] bg-white p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-4">
           <div>
             <h2 className="text-base font-bold text-[#1c1d22]">Antrean Tangki Siap Distribusi</h2>
@@ -392,8 +392,8 @@ export default function GudangPage() {
 
       {/* Modal Surat Lab (COA) */}
       {activeBatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-gray-200 pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-1 ring-1 ring-black/5">
@@ -420,7 +420,7 @@ export default function GudangPage() {
 
             <div className="mt-5 space-y-5 text-xs text-gray-700">
               {/* Detail Header Surat */}
-              <div className="grid grid-cols-2 gap-4 rounded-2xl bg-[#f8f9f6] p-4 font-mono text-[11px]">
+              <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[#f8f9f6] p-4 font-mono text-[11px] min-[400px]:grid-cols-2 sm:gap-4">
                 <div>
                   <span className="text-gray-400 block font-sans">Batch ID</span>
                   <strong className="text-sm text-[#1c1d22]">{activeBatchModal.batch_id}</strong>
@@ -450,7 +450,7 @@ export default function GudangPage() {
               {/* Tabel Parameter Uji */}
               <div>
                 <h4 className="font-bold text-[#1c1d22] mb-2">Parameter Fisika-Kimia Terverifikasi:</h4>
-                <div className="grid grid-cols-3 gap-2.5 text-center font-mono">
+                <div className="grid grid-cols-1 gap-2.5 text-center font-mono min-[400px]:grid-cols-3">
                   <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
                     <span className="text-[10px] text-gray-400 block">Kadar FFA</span>
                     <strong className="text-base text-[#65a30d]">{activeBatchModal.kadar_ffa_percent}%</strong>
@@ -527,8 +527,8 @@ export default function GudangPage() {
 
       {/* Modal Form Distribusi Keluar Gudang */}
       {dispatchModalBatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-gray-200 pb-4">
               <div className="flex items-center gap-2">
                 <Truck className="size-5 text-[#84cc16]" />

@@ -33,8 +33,8 @@ export function BrandHeader({
         </div>
 
         {/* Quick stats + CTA */}
-        <div className="flex items-center gap-3">
-          <div className="stat-card-shadow rounded-2xl bg-white px-4 py-3">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3">
+          <div className="stat-card-shadow min-w-0 rounded-2xl bg-white px-3 py-2.5 sm:px-4 sm:py-3">
             <div className="text-xl font-bold tracking-tight text-[#1c1d22]">
               {statsLoading ? <Skeleton className="h-6 w-10" /> : stats.total_batches}
             </div>
@@ -42,7 +42,7 @@ export function BrandHeader({
               LOT PANEN MASUK
             </p>
           </div>
-          <div className="stat-card-shadow rounded-2xl bg-white px-4 py-3">
+          <div className="stat-card-shadow min-w-0 rounded-2xl bg-white px-3 py-2.5 sm:px-4 sm:py-3">
             <div className="text-xl font-bold tracking-tight text-[#1c1d22]">
               {statsLoading ? <Skeleton className="h-6 w-14" /> : `${stats.total_tonnage}t`}
             </div>
@@ -50,7 +50,7 @@ export function BrandHeader({
           </div>
           <Link
             href="/simulator"
-            className="group flex items-center gap-2 rounded-2xl bg-[#1c1d22] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-black"
+            className="group col-span-2 flex items-center justify-center gap-2 rounded-2xl bg-[#1c1d22] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-black sm:col-span-1"
           >
             Uji Sampel Baru
             <ArrowUpRight className="size-4 text-[#a3e635] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { evaluateWithGemini, type PalmParams } from "@/lib/palm-engine";
+import type { PalmParams } from "@/lib/palm-engine";
 import { evaluateWithPython } from "@/lib/python-client";
+import { writeActivityLog } from "@/lib/activity-log";
 
 /**
  * POST /api/analysis — evaluate a palm oil sample through Python AI Engine
@@ -18,6 +19,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
+    writeActivityLog({
+      category: "system",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Analysis API request failed",
+      target: "/api/analysis",
+      status: "error",
+      details: "Next.js could not complete the analysis request.",
+      metadata: { error_type: error instanceof Error ? error.name : "UnknownError" },
+    });
     return NextResponse.json(
       { error: "Internal Server Error", message: String(error) },
       { status: 500 }

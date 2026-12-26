@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { palmDb } from "@/lib/palm-db";
 import { evaluateWithPython } from "@/lib/python-client";
+import { writeActivityLog } from "@/lib/activity-log";
 
 /**
  * POST /api/batch — stores a new palm oil lot batch with automated AI allocation
@@ -62,6 +63,16 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
+    writeActivityLog({
+      category: "system",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Batch API request failed",
+      target: "/api/batch",
+      status: "error",
+      details: "Next.js could not complete the batch request.",
+      metadata: { error_type: error instanceof Error ? error.name : "UnknownError" },
+    });
     return NextResponse.json(
       { error: "Internal Server Error", message: String(error) },
       { status: 500 }
@@ -104,6 +115,16 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, count: list.length, data: list });
   } catch (error) {
+    writeActivityLog({
+      category: "system",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Batch list request failed",
+      target: "/api/batch",
+      status: "error",
+      details: "Next.js could not load the batch list.",
+      metadata: { error_type: error instanceof Error ? error.name : "UnknownError" },
+    });
     return NextResponse.json(
       { error: "Internal Server Error", message: String(error) },
       { status: 500 }

@@ -232,17 +232,17 @@ export function PalmKpiCards({ stats, batches = [], loading = false }: PalmKpiCa
   // If no card is active: standard 4-column layout
   if (!selectedKpi) {
     return (
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {kpis.map(({ id, icon: Icon, label, value, unit, accentColor }) => (
           <button
             key={id}
             type="button"
             onClick={() => toggleSelect(id)}
-            className="group stat-card-shadow flex w-full items-center justify-between rounded-[1.5rem] bg-white px-5 py-4 text-left transition-all hover:scale-[1.01] hover:border hover:border-gray-200 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#84cc16]/50"
+            className="group stat-card-shadow flex min-w-0 w-full items-center justify-between gap-2 rounded-[1.5rem] bg-white px-3 py-3 text-left transition-all hover:scale-[1.01] hover:border hover:border-gray-200 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#84cc16]/50 sm:px-5 sm:py-4"
           >
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-4">
               <span
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors group-hover:bg-opacity-90"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors group-hover:bg-opacity-90 sm:size-11"
                 style={{ backgroundColor: `${accentColor}18` }}
               >
                 <Icon className="size-5 transition-transform group-hover:scale-110" style={{ color: accentColor }} strokeWidth={2} />
@@ -252,7 +252,7 @@ export function PalmKpiCards({ stats, batches = [], loading = false }: PalmKpiCa
                   {loading ? (
                     <Skeleton className="h-6 w-14" />
                   ) : (
-                    <span className="text-xl font-bold tracking-tight text-[#1c1d22]">{value}</span>
+                    <span className="text-lg font-bold tracking-tight text-[#1c1d22] sm:text-xl">{value}</span>
                   )}
                   <span className="text-[10px] font-semibold text-gray-400">{unit}</span>
                 </div>

@@ -37,6 +37,16 @@ const allNavItems: NavItem[] = [
   { href: "/log", icon: ScrollText, label: "Log" }
 ];
 
+const mobileNavLabels: Record<string, string> = {
+  Overview: "Home",
+  "Pengelola (Cair & ID)": "Kelola",
+  "Lab (Uji Mutu)": "Lab",
+  "Gudang (Surat & FIFO)": "Gudang",
+  "Semua Batch": "Batch",
+  Settings: "Atur",
+  Log: "Log",
+};
+
 export function Sidebar() {
   const pathname = usePathname();
   const { role, currentRoleConfig, switchRole } = useUserRole();
@@ -49,7 +59,7 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="sticky top-0 z-20 flex h-screen w-20 shrink-0 flex-col items-center rounded-r-[1.75rem] bg-[#1c1d22] py-6 shadow-xl">
+      <aside className="sticky top-0 z-20 hidden h-dvh w-20 shrink-0 flex-col items-center rounded-r-[1.75rem] bg-[#1c1d22] py-6 shadow-xl md:flex">
         {/* Logo */}
         <Link
           href={currentRoleConfig.defaultPath}
@@ -124,10 +134,40 @@ export function Sidebar() {
         </div>
       </aside>
 
+      <nav
+        aria-label="Navigasi utama"
+        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#1c1d22]/95 px-2 pt-2 text-white shadow-[0_-8px_24px_rgba(28,29,34,0.16)] backdrop-blur-md md:hidden"
+      >
+        <div className="flex w-max min-w-full items-stretch justify-around gap-0 overflow-x-auto">
+          {visibleNavItems.map(({ href, icon: Icon, label }) => {
+            const active = pathname === href;
+
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-w-[40px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0 py-1.5 text-center transition-colors ${
+                  active
+                    ? "bg-white/10 text-[#a3e635]"
+                    : "text-[#9ba0a8] hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+                <span className="max-w-full truncate text-[9px] font-semibold leading-3">
+                  {mobileNavLabels[label] ?? label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
       {/* Modal Switch User Dialog */}
       {showRoleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserCheck className="size-5 text-[#84cc16]" />

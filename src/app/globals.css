@@ -199,6 +199,17 @@
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
+.mobile-bottom-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.mobile-bottom-nav > div {
+  scrollbar-width: none;
+}
+.mobile-bottom-nav > div::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes skeleton-shimmer {
   to {
     background-position-x: -200%;
