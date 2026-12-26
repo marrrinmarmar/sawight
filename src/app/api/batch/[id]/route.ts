@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { palmDb } from "@/lib/palm-db";
+import { writeActivityLog } from "@/lib/activity-log";
 
 /**
  * GET /api/batch/[id] — retrieve single batch details
@@ -19,6 +20,16 @@ export async function GET(
     }
     return NextResponse.json({ success: true, data: batch });
   } catch (error) {
+    writeActivityLog({
+      category: "system",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Batch detail request failed",
+      target: "/api/batch/[id]",
+      status: "error",
+      details: "Next.js could not load the requested batch.",
+      metadata: { error_type: error instanceof Error ? error.name : "UnknownError" },
+    });
     return NextResponse.json({ error: String(error) }, { status: 500 });
   }
 }
@@ -46,6 +57,16 @@ export async function PATCH(
       data: updated,
     });
   } catch (error) {
+    writeActivityLog({
+      category: "system",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Batch update request failed",
+      target: "/api/batch/[id]",
+      status: "error",
+      details: "Next.js could not update the requested batch.",
+      metadata: { error_type: error instanceof Error ? error.name : "UnknownError" },
+    });
     return NextResponse.json({ error: String(error) }, { status: 500 });
   }
 }
@@ -68,6 +89,16 @@ export async function DELETE(
     }
     return NextResponse.json({ success: true, message: `Batch [${id}] berhasil dihapus.` });
   } catch (error) {
+    writeActivityLog({
+      category: "system",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Batch delete request failed",
+      target: "/api/batch/[id]",
+      status: "error",
+      details: "Next.js could not delete the requested batch.",
+      metadata: { error_type: error instanceof Error ? error.name : "UnknownError" },
+    });
     return NextResponse.json({ error: String(error) }, { status: 500 });
   }
 }

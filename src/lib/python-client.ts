@@ -3,6 +3,48 @@ import {
   type PalmEvaluation,
   type PalmParams,
 } from "./palm-engine";
+import { writeActivityLog } from "./activity-log";
+
+function buildRuleBasedFallback(
+  fallback: PalmEvaluation,
+  reason: string
+): PalmEvaluation {
+  const details = {
+    ...fallback.details,
+    analysis_source: "typescript_fallback" as const,
+    ml_used: false,
+    ml_predicted_category: null,
+    ml_confidence_percent: null,
+    engine_mode: `TypeScript Rule-Based Fallback (${reason})`,
+  };
+
+  writeActivityLog({
+    category: "analysis",
+    source: "typescript",
+    actor: "Sawight TypeScript Fallback",
+    action: "Analysis used TypeScript fallback",
+    target: fallback.batch_id,
+    status: "warning",
+    details: `Python service was not used; recommendation came from TypeScript rules. ${reason}`,
+    metadata: {
+      analysis_source: "typescript_fallback",
+      recommendation_source: "typescript_rules",
+      ml_used: false,
+    },
+  });
+  writeActivityLog({
+    category: "system",
+    source: "nextjs",
+    actor: "Aplikasi Web",
+    action: "Python analysis path unavailable",
+    target: fallback.batch_id,
+    status: "warning",
+    details: reason,
+    metadata: { fallback_source: "typescript_rules" },
+  });
+
+  return { ...fallback, details };
+}
 
 /**
  * Service untuk memanggil Python AI & Real Report Engine secara langsung
@@ -59,16 +101,10 @@ export async function evaluateWithPython(
       return data;
     }
 
-    return ruleBasedFallback;
+    return buildRuleBasedFallback(ruleBasedFallback, "Python returned an invalid report");
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.warn(`[Python AI Warning] Gagal atau timeout (${errorMsg}). Fallback ke internal rule-based.`);
-    return {
-      ...ruleBasedFallback,
-      details: {
-        ...ruleBasedFallback.details,
-        engine_mode: `Rule-Based Fallback (Python: ${errorMsg.slice(0, 35)}...)`,
-      },
-    };
+    return buildRuleBasedFallback(ruleBasedFallback, errorMsg.slice(0, 80));
   }
 }

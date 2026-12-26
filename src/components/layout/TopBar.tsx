@@ -20,18 +20,18 @@ export function TopBar() {
   const moduleName = moduleNames[pathname] ?? "Dashboard";
 
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-medium text-gray-400">
+    <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 flex-1">
+        <span title={moduleName} className="block truncate text-xs font-medium text-gray-400">
           PalmQual-AI <span className="text-gray-300">/</span>{" "}
           <span className="font-semibold text-gray-700">{moduleName}</span>
         </span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-end sm:gap-3">
         {/* Switch User Dropdown Chip */}
         <div className="relative">
-          <div className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 shadow-sm transition-all hover:border-gray-300">
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-1.5 shadow-sm transition-all hover:border-gray-300 sm:px-3">
             <span
               className={`flex size-5 items-center justify-center rounded-full text-[10px] font-bold ${currentRoleConfig.avatarBg}`}
             >
@@ -44,7 +44,7 @@ export function TopBar() {
               aria-label="Pilih Divisi Pengguna"
               value={role}
               onChange={(e) => switchRole(e.target.value as RoleType)}
-              className="cursor-pointer rounded-lg bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-gray-700 outline-none hover:bg-gray-100"
+              className="w-[7.5rem] cursor-pointer truncate rounded-lg bg-gray-50 px-1.5 py-0.5 text-[11px] font-semibold text-gray-700 outline-none hover:bg-gray-100 sm:w-auto sm:max-w-[12rem] sm:px-2"
             >
               {(Object.keys(ROLE_CONFIGS) as RoleType[]).map((rKey) => (
                 <option key={rKey} value={rKey}>

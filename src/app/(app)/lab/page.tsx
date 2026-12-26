@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { listBatches, patchBatch, analyzeSample } from "@/lib/api-client";
 import { CoaStamp } from "@/components/palm/CoaStamp";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 import type { PalmEvaluation } from "@/lib/palm-engine";
 
@@ -85,7 +86,9 @@ export default function LabPage() {
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isBackground) setLoadingList(false);
+      if (!isBackground) {
+        setLoadingList(false);
+      }
     }
   }, []);
 
@@ -172,7 +175,7 @@ export default function LabPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Info */}
-      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#252836] p-6 text-white md:flex-row md:items-center">
+      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#252836] p-4 text-white sm:p-6 md:flex-row md:items-center">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-400">
             <FlaskConical className="size-3.5" />
@@ -196,13 +199,27 @@ export default function LabPage() {
               <p className="text-[10px] text-gray-400">Pilih batch untuk input hasil uji lab</p>
             </div>
             <span className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-[10px] font-bold text-gray-600">
-              {batches.length} Batch
+              {loadingList ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : batches.length} Batch
             </span>
           </div>
 
           <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
             {loadingList ? (
-              <div className="py-8 text-center text-xs text-gray-400">Memuat antrean...</div>
+              <div className="space-y-2 py-1" role="status" aria-live="polite">
+                <span className="sr-only">Memuat antrean lab</span>
+                {Array.from({ length: 4 }, (_, index) => (
+                  <div key={index} className="rounded-2xl bg-[#f8f9f6] p-3.5">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                    <div className="mt-3 flex gap-3">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : batches.length === 0 ? (
               <div className="py-8 text-center text-xs text-gray-400">Belum ada batch dari pengelola.</div>
             ) : (
@@ -340,7 +357,7 @@ export default function LabPage() {
           ) : null}
 
           {/* Form Input Lab */}
-          <div className="stat-card-shadow rounded-[1.75rem] bg-white p-6">
+          <div className="stat-card-shadow rounded-[1.75rem] bg-white p-4 sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
               <h2 className="text-base font-bold text-[#1c1d22]">Formulir Uji Fisika-Kimia Lab</h2>
               <span className="rounded-lg bg-[#f4f7ee] px-2.5 py-1 font-mono text-xs font-bold text-[#65a30d]">
@@ -536,8 +553,8 @@ export default function LabPage() {
 
       {/* Modal Surat Lab (COA) Preview */}
       {viewingCoaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-gray-200 pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-1 ring-1 ring-black/5">
@@ -564,7 +581,7 @@ export default function LabPage() {
 
             <div className="mt-5 space-y-5 text-xs text-gray-700">
               {/* Detail Header Surat */}
-              <div className="grid grid-cols-2 gap-4 rounded-2xl bg-[#f8f9f6] p-4 font-mono text-[11px]">
+              <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[#f8f9f6] p-4 font-mono text-[11px] min-[400px]:grid-cols-2 sm:gap-4">
                 <div>
                   <span className="text-gray-400 block font-sans">Batch ID</span>
                   <strong className="text-sm text-[#1c1d22]">{viewingCoaModal.batch_id}</strong>
@@ -594,7 +611,7 @@ export default function LabPage() {
               {/* Tabel Parameter Uji */}
               <div>
                 <h4 className="font-bold text-[#1c1d22] mb-2">Parameter Fisika-Kimia Terverifikasi:</h4>
-                <div className="grid grid-cols-3 gap-2.5 text-center font-mono">
+                <div className="grid grid-cols-1 gap-2.5 text-center font-mono min-[400px]:grid-cols-3">
                   <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
                     <span className="text-[10px] text-gray-400 block">Kadar FFA</span>
                     <strong className="text-base text-[#65a30d]">{viewingCoaModal.kadar_ffa_percent}%</strong>

@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
-export function BrandHeader({ stats }: { stats: { total_batches: number; total_tonnage: number } }) {
+export function BrandHeader({
+  stats,
+  statsLoading = false,
+}: {
+  stats: { total_batches: number; total_tonnage: number };
+  statsLoading?: boolean;
+}) {
   return (
     <section className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-r from-[#dfe6d6] via-[#e7ebe3] to-[#eef0ea] p-5">
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
@@ -26,22 +33,24 @@ export function BrandHeader({ stats }: { stats: { total_batches: number; total_t
         </div>
 
         {/* Quick stats + CTA */}
-        <div className="flex items-center gap-3">
-          <div className="stat-card-shadow rounded-2xl bg-white px-4 py-3">
-            <p className="text-xl font-bold tracking-tight text-[#1c1d22]">
-              {stats.total_batches}
-            </p>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3">
+          <div className="stat-card-shadow min-w-0 rounded-2xl bg-white px-3 py-2.5 sm:px-4 sm:py-3">
+            <div className="text-xl font-bold tracking-tight text-[#1c1d22]">
+              {statsLoading ? <Skeleton className="h-6 w-10" /> : stats.total_batches}
+            </div>
             <p className="text-[10px] font-semibold tracking-wider text-gray-500">
               LOT PANEN MASUK
             </p>
           </div>
-          <div className="stat-card-shadow rounded-2xl bg-white px-4 py-3">
-            <p className="text-xl font-bold tracking-tight text-[#1c1d22]">{stats.total_tonnage}t</p>
+          <div className="stat-card-shadow min-w-0 rounded-2xl bg-white px-3 py-2.5 sm:px-4 sm:py-3">
+            <div className="text-xl font-bold tracking-tight text-[#1c1d22]">
+              {statsLoading ? <Skeleton className="h-6 w-14" /> : `${stats.total_tonnage}t`}
+            </div>
             <p className="text-[10px] font-semibold tracking-wider text-gray-500">TOTAL TONASE</p>
           </div>
           <Link
             href="/simulator"
-            className="group flex items-center gap-2 rounded-2xl bg-[#1c1d22] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-black"
+            className="group col-span-2 flex items-center justify-center gap-2 rounded-2xl bg-[#1c1d22] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-black sm:col-span-1"
           >
             Uji Sampel Baru
             <ArrowUpRight className="size-4 text-[#a3e635] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />

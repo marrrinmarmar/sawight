@@ -16,6 +16,7 @@ import {
   FileCheck
 } from "lucide-react";
 import { createPengelolaBatch, listBatches } from "@/lib/api-client";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 
 const KEBUN_LIST = [
@@ -46,6 +47,7 @@ export default function PengelolaPage() {
   const [successBatch, setSuccessBatch] = useState<PalmBatch | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [recentBatches, setRecentBatches] = useState<PalmBatch[]>([]);
+  const [initialLoad, setInitialLoad] = useState(true);
 
   // Generator Batch ID otomatis standar LOT-YYYYMMDD-HHMM dan sinkronisasi jam perangkat
   const generateNewBatchId = useCallback(() => {
@@ -115,6 +117,8 @@ export default function PengelolaPage() {
       setRecentBatches(data.slice(0, 8));
     } catch (err) {
       console.error(err);
+    } finally {
+      setInitialLoad(false);
     }
   }, []);
 
@@ -158,7 +162,7 @@ export default function PengelolaPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Info Box */}
-      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#2b2d35] p-6 text-white md:flex-row md:items-center">
+      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#2b2d35] p-4 text-white sm:p-6 md:flex-row md:items-center">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#84cc16]/20 px-3 py-1 text-xs font-bold text-[#a3e635]">
             <Factory className="size-3.5" />
@@ -184,7 +188,7 @@ export default function PengelolaPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Form Pengelola */}
-        <div className="stat-card-shadow rounded-[1.75rem] bg-white p-6 lg:col-span-7">
+        <div className="stat-card-shadow rounded-[1.75rem] bg-white p-4 sm:p-6 lg:col-span-7">
           <div className="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
             <div>
               <h2 className="text-base font-bold text-[#1c1d22]">Form Intake Cairan Sawit</h2>
@@ -395,7 +399,7 @@ export default function PengelolaPage() {
 
         {/* Informasi Alur & Panduan Pengelola */}
         <div className="space-y-6 lg:col-span-5">
-          <div className="stat-card-shadow rounded-[1.75rem] bg-white p-6">
+          <div className="stat-card-shadow rounded-[1.75rem] bg-white p-4 sm:p-6">
             <h3 className="text-sm font-bold text-[#1c1d22]">Petunjuk Operasional Pengelola</h3>
             <div className="mt-3 space-y-3 text-xs text-gray-600">
               <div className="flex gap-2.5">
@@ -426,13 +430,26 @@ export default function PengelolaPage() {
           </div>
 
           {/* Antrean Terkini */}
-          <div className="stat-card-shadow rounded-[1.75rem] bg-white p-6">
+          <div className="stat-card-shadow rounded-[1.75rem] bg-white p-4 sm:p-6">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#1c1d22]">Daftar Batch Terbaru</h3>
               <Boxes className="size-4 text-gray-400" />
             </div>
             <div className="divide-y divide-gray-100">
-              {recentBatches.length === 0 ? (
+              {initialLoad ? (
+                Array.from({ length: 4 }, (_, index) => (
+                  <div key={index} className="space-y-2 px-2.5 py-3">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-3 w-36" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                ))
+              ) : recentBatches.length === 0 ? (
                 <div className="py-6 text-center text-xs text-gray-400">Belum ada batch tercatat.</div>
               ) : (
                 recentBatches.slice(0, 5).map((b, idx) => (

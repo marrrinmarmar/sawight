@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { Trash2, ChevronDown, Info, ExternalLink, Calendar, MapPin, Truck } from "lucide-react";
 import type { PalmBatch } from "@/lib/palm-db";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const CATEGORY_STYLES: Record<string, string> = {
   CPO_DEFAULT: "bg-[#eef2e2] text-[#65a30d]",
@@ -23,6 +24,38 @@ export function CategoryBadge({ category }: { category: string }) {
     >
       {CATEGORY_LABELS[category] || category}
     </span>
+  );
+}
+
+export function BatchTableSkeleton({ rows = 5 }: { rows?: number }) {
+  const cellWidths = ["w-24", "w-32", "w-12", "w-10", "w-12", "w-28", "w-24", "w-12", "w-16"];
+
+  return (
+    <div className="overflow-x-auto" role="status" aria-live="polite">
+      <span className="sr-only">Memuat daftar batch</span>
+      <table className="w-full min-w-[760px] text-left">
+        <thead>
+          <tr className="border-b border-gray-100">
+            {cellWidths.map((width, index) => (
+              <th key={index} className="px-3 py-2.5">
+                <Skeleton className={`h-3 ${width}`} />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }, (_, row) => (
+            <tr key={row} className="border-b border-gray-50">
+              {cellWidths.map((width, column) => (
+                <td key={column} className="px-3 py-3">
+                  <Skeleton className={`h-3 ${width}`} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

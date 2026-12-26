@@ -1,0 +1,64 @@
+SAWIGHT/
+├── README.md                         # Ringkasan proyek, Next.js/Python, audit log
+├── API.md                             # Panduan API integrasi dan contoh request
+├── TASK_LOG.md                        # Catatan migrasi batch JSON ke SQL yang tertunda
+├── package.json                      # Skrip dan dependensi aplikasi Next.js
+├── next.config.ts                    # Konfigurasi Next.js
+├── tsconfig.json                     # Aturan kompilasi TypeScript
+├── eslint.config.mjs                 # Konfigurasi pemeriksaan kualitas kode
+├── .env.example                      # Contoh konfigurasi API dan environment
+├── public/                            # Aset statis yang ditampilkan di aplikasi
+│   ├── logo.png                       # Logo Sawight
+│   └── logo.jpg                       # Logo alternatif
+├── data/                              # Data batch yang dipakai aplikasi
+│   ├── batches.json                   # Penyimpanan batch aktif aplikasi
+│   ├── factory.json                   # Data awal untuk reset dan fallback training
+│   └── activity-logs/                 # Event audit JSON runtime (di-ignore Git)
+├── ai-service/                        # Backend analisis dan machine learning Python
+│   ├── app.py                         # API analisis sampel dan rekomendasi
+│   ├── db.py                          # Koneksi dan operasi data PostgreSQL
+│   ├── train.py                       # Melatih model klasifikasi batch
+│   ├── activity_log.py                # Event Python ke audit log bersama
+│   ├── run-local.cmd                  # Launcher AI mandiri untuk Windows
+│   ├── requirements.txt               # Dependensi layanan Python
+│   └── models/
+│       └── palm_classifier.joblib     # Model klasifikasi terlatih
+└── src/                               # Source code aplikasi
+    ├── app/
+    │   ├── layout.tsx                 # Layout utama, font, metadata
+    │   ├── globals.css                # Gaya global aplikasi
+    │   ├── (app)/
+    │   │   ├── layout.tsx             # Layout dashboard, sidebar, dan topbar
+    │   │   ├── page.tsx               # Dashboard statistik dan ringkasan batch
+    │   │   ├── pengelola/page.tsx     # Pencatatan batch bahan masuk
+    │   │   ├── lab/page.tsx           # Input hasil uji mutu dan penerbitan COA
+    │   │   ├── gudang/page.tsx        # Pengelolaan batch siap distribusi
+    │   │   ├── batches/page.tsx       # Daftar, pencarian, dan pengelolaan batch
+    │   │   ├── simulator/page.tsx     # Simulasi analisis sampel
+    │   │   ├── log/page.tsx           # Riwayat dan aktivitas batch
+    │   │   └── settings/page.tsx      # Informasi engine dan standar mutu
+    │   └── api/
+    │       ├── analysis/route.ts      # API untuk meminta analisis sampel
+    │       ├── activity-logs/route.ts     # Baca dan hapus event audit terpilih
+    │       ├── stats/route.ts         # API statistik dashboard
+    │       ├── batch/
+    │       │   ├── route.ts           # API tambah dan daftar batch
+    │       │   ├── [id]/route.ts      # API baca, ubah, dan hapus batch
+    │       │   └── reset/route.ts     # API reset data batch
+    │       └── integrations/
+    │           └── v1/
+    │               ├── intake/route.ts # API 1: catat batch, masuk antrean Lab
+    │               └── quality/route.ts # API 2: uji mutu, simpan rekomendasi dan COA
+    ├── components/
+    │   ├── layout/                    # Komponen navigasi dan header
+    │   ├── palm/                      # Tabel, grafik, KPI, dan tampilan COA
+    │   └── ui/                        # Komponen antarmuka dasar
+    └── lib/
+        ├── api-client.ts               # Pemanggil API dari antarmuka
+        ├── activity-log.ts             # Writer/reader/deleter event JSON
+        ├── palm-db.ts                  # Baca/tulis batch ke file JSON
+        ├── palm-engine.ts              # Klasifikasi berbasis aturan dan Gemini
+        ├── python-client.ts             # Penghubung Next.js dengan layanan Python
+        ├── n8n-client.ts                # Penghubung opsional ke webhook n8n
+        ├── integration-api.ts           # API key, validasi body, dan setelan integrasi
+        └── user-role-context.tsx        # Pengaturan role dan akses menu

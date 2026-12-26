@@ -7,31 +7,48 @@ import { BrandHeader } from "@/components/palm/BrandHeader";
 import { PalmKpiCards } from "@/components/palm/PalmKpiCards";
 import { AllocationChart } from "@/components/palm/AllocationChart";
 import { FfaHoldScatter } from "@/components/palm/FfaHoldScatter";
-import { BatchTable } from "@/components/palm/BatchTable";
+import { BatchTable, BatchTableSkeleton } from "@/components/palm/BatchTable";
 import { ThresholdMatrix } from "@/components/palm/ThresholdMatrix";
 import { getStats, listBatches } from "@/lib/api-client";
 import type { PalmBatch, PalmStats } from "@/lib/palm-db";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function ChartSkeleton() {
+  return (
+    <div className="stat-card-shadow rounded-[1.5rem] bg-white p-5">
+      <Skeleton className="h-5 w-48" />
+      <Skeleton className="mt-2 h-3 w-64 max-w-full" />
+      <Skeleton className="mt-5 h-64 w-full rounded-2xl" />
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<PalmStats | null>(null);
   const [batches, setBatches] = useState<PalmBatch[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [batchesLoading, setBatchesLoading] = useState(true);
 
   useEffect(() => {
-    const fetchData = (isInitial = false) => {
-      Promise.all([getStats(), listBatches()])
-        .then(([s, b]) => {
-          setStats(s);
-          setBatches(b);
-        })
+    const fetchStats = () => {
+      getStats()
+        .then(setStats)
         .catch((err) => console.error(err))
-        .finally(() => {
-          if (isInitial) setLoaded(true);
-        });
+        .finally(() => setStatsLoading(false));
+    };
+    const fetchBatches = () => {
+      listBatches()
+        .then(setBatches)
+        .catch((err) => console.error(err))
+        .finally(() => setBatchesLoading(false));
     };
 
-    fetchData(true);
-    const interval = setInterval(() => fetchData(false), 4000);
+    fetchStats();
+    fetchBatches();
+    const interval = setInterval(() => {
+      fetchStats();
+      fetchBatches();
+    }, 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -42,6 +59,7 @@ export default function DashboardPage() {
           total_batches: stats?.total_batches ?? 0,
           total_tonnage: stats?.total_tonnage ?? 0,
         }}
+        statsLoading={statsLoading}
       />
 
       {/* 3-Role Workflow Quick Navigation */}
@@ -96,12 +114,12 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI mutu */}
-      <PalmKpiCards stats={stats} batches={batches} />
+      <PalmKpiCards stats={stats} batches={batches} loading={statsLoading} />
 
       {/* Charts: alokasi + korelasi */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.35fr]">
-        <AllocationChart stats={stats} />
-        <FfaHoldScatter batches={batches} />
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[1fr_1.35fr]">
+        {statsLoading ? <ChartSkeleton /> : <AllocationChart stats={stats} />}
+        {batchesLoading ? <ChartSkeleton /> : <FfaHoldScatter batches={batches} />}
       </div>
 
       {/* Daftar Lot Panen Masuk */}
@@ -109,7 +127,7 @@ export default function DashboardPage() {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-base font-bold tracking-tight text-[#1c1d22]">
-              Daftar Lot Panen Masuk
+              Daftar Lot Panen Masuk emang iya
             </h2>
             <p className="mt-0.5 text-[11px] text-gray-400">
               Enam lot terbaru beserta status alokasi hilirisasi.
@@ -124,12 +142,10 @@ export default function DashboardPage() {
           </Link>
         </div>
         <div className="mt-3">
-          {loaded ? (
-            <BatchTable batches={batches.slice(0, 6)} />
+          {batchesLoading ? (
+            <BatchTableSkeleton rows={6} />
           ) : (
-            <div className="flex h-40 items-center justify-center text-sm text-gray-300">
-              Memuat data lot...
-            </div>
+            <BatchTable batches={batches.slice(0, 6)} />
           )}
         </div>
       </div>

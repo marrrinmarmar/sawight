@@ -6,6 +6,7 @@
 
 import fs from "fs";
 import path from "path";
+import { writeActivityLog } from "./activity-log";
 import { evaluateRuleBased, type PalmEvaluation, type PalmParams } from "./palm-engine";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -78,6 +79,12 @@ function saveBatches(batches: PalmBatch[]): boolean {
   }
 }
 
+function persistBatches(batches: PalmBatch[]) {
+  if (!saveBatches(batches)) {
+    throw new Error("Gagal menyimpan perubahan ke data/batches.json.");
+  }
+}
+
 function getAll(): PalmBatch[] {
   return loadBatches();
 }
@@ -121,7 +128,22 @@ function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluatio
 
   // Prepend to list
   batches.unshift(newBatch);
-  saveBatches(batches);
+  persistBatches(batches);
+  writeActivityLog({
+    category: "batch",
+    source: "nextjs",
+    actor: "Aplikasi Web",
+    action: "Batch dibuat dan dialokasikan",
+    target: newBatch.batch_id,
+    status: "success",
+    details: `${newBatch.category}: ${newBatch.primary_recommendation}`,
+    metadata: {
+      analysis_source: evaluation.details.analysis_source ?? "unknown",
+      ml_used: evaluation.details.ml_used ?? false,
+      ml_predicted_category: evaluation.details.ml_predicted_category ?? null,
+      ml_confidence_percent: evaluation.details.ml_confidence_percent ?? null,
+    },
+  });
   return newBatch;
 }
 
@@ -167,7 +189,16 @@ function createFromPengelola(data: {
   };
 
   batches.unshift(newBatch);
-  saveBatches(batches);
+  persistBatches(batches);
+  writeActivityLog({
+    category: "batch",
+    source: "nextjs",
+    actor: "Aplikasi Web",
+    action: "Batch intake dibuat",
+    target: newBatch.batch_id,
+    status: "success",
+    details: `Batch masuk antrean Lab dengan status ${newBatch.status}.`,
+  });
   return newBatch;
 }
 
@@ -176,11 +207,25 @@ function updateBatch(batchId: string, patch: Partial<PalmBatch>): PalmBatch | nu
   const index = batches.findIndex((b) => b.batch_id === batchId);
   if (index === -1) return null;
 
+  const previous = batches[index];
   batches[index] = {
-    ...batches[index],
+    ...previous,
     ...patch,
   };
-  saveBatches(batches);
+  persistBatches(batches);
+  const statusChanged = patch.status !== undefined && patch.status !== previous.status;
+  writeActivityLog({
+    category: "batch",
+    source: "nextjs",
+    actor: "Aplikasi Web",
+    action: statusChanged ? "Status batch berubah" : "Data batch diperbarui",
+    target: batchId,
+    status: "success",
+    details: statusChanged
+      ? `${previous.status} → ${batches[index].status}`
+      : `Kolom diperbarui: ${Object.keys(patch).join(", ") || "tidak ada perubahan"}.`,
+    metadata: { changed_fields: Object.keys(patch).join(", ") },
+  });
   return batches[index];
 }
 
@@ -188,13 +233,32 @@ function remove(batchId: string): boolean {
   const batches = loadBatches();
   const filtered = batches.filter((b) => b.batch_id !== batchId);
   if (filtered.length === batches.length) return false;
-  saveBatches(filtered);
+  persistBatches(filtered);
+  writeActivityLog({
+    category: "batch",
+    source: "nextjs",
+    actor: "Aplikasi Web",
+    action: "Batch dihapus",
+    target: batchId,
+    status: "warning",
+    details: "Batch dihapus dari penyimpanan lokal.",
+  });
   return true;
 }
 
 function reset(factoryBatches?: PalmBatch[]): PalmBatch[] {
   const factory = factoryBatches?.length ? factoryBatches : getFactoryBatches();
-  saveBatches(factory);
+  persistBatches(factory);
+  writeActivityLog({
+    category: "batch",
+    source: "nextjs",
+    actor: "Aplikasi Web",
+    action: "Data batch direset",
+    target: "Semua batch",
+    status: "warning",
+    details: `Penyimpanan batch dikembalikan ke ${factory.length} data bawaan.`,
+    metadata: { batch_count: factory.length },
+  });
   return [...factory];
 }
 

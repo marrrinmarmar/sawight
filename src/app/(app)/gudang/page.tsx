@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { listBatches, patchBatch } from "@/lib/api-client";
 import { CoaStamp } from "@/components/palm/CoaStamp";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PalmBatch } from "@/lib/palm-db";
 
 const CATEGORY_TABS = [
@@ -27,6 +28,18 @@ const CATEGORY_TABS = [
   { id: "CPO_DEFAULT", label: "CPO Pangan (Super CPO)" },
   { id: "BIO_ECO_FRIENDLY", label: "Biodiesel / Eco" },
   { id: "OTHER_PRODUCTS", label: "Oleokimia / Non-Bio" },
+];
+
+const WAREHOUSE_SKELETON_WIDTHS = [
+  "w-8",
+  "w-24",
+  "w-28",
+  "w-12",
+  "w-12",
+  "w-10",
+  "w-24",
+  "w-20",
+  "w-16",
 ];
 
 export default function GudangPage() {
@@ -76,7 +89,9 @@ export default function GudangPage() {
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (!isBackground) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -137,7 +152,7 @@ export default function GudangPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Info */}
-      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#222a27] p-6 text-white md:flex-row md:items-center">
+      <div className="stat-card-shadow flex flex-col justify-between gap-4 rounded-[1.75rem] bg-gradient-to-r from-[#1c1d22] to-[#222a27] p-4 text-white sm:p-6 md:flex-row md:items-center">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#84cc16]/20 px-3 py-1 text-xs font-bold text-[#a3e635]">
             <Boxes className="size-3.5" />
@@ -193,7 +208,7 @@ export default function GudangPage() {
       </div>
 
       {/* Tabel Inventori Gudang FIFO */}
-      <div className="stat-card-shadow rounded-[1.75rem] bg-white p-6">
+      <div className="stat-card-shadow rounded-[1.75rem] bg-white p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-4">
           <div>
             <h2 className="text-base font-bold text-[#1c1d22]">Antrean Tangki Siap Distribusi</h2>
@@ -202,12 +217,36 @@ export default function GudangPage() {
             </p>
           </div>
           <span className="rounded-lg bg-[#f4f7ee] px-2.5 py-1 font-mono text-xs font-bold text-[#65a30d]">
-            Total {fifoBatches.length} Lot Siap
+            Total {loading ? <Skeleton className="inline-block h-3 w-5 align-middle" /> : fifoBatches.length} Lot Siap
           </span>
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-xs text-gray-400">Memuat stok gudang...</div>
+          <div className="overflow-x-auto" role="status" aria-live="polite">
+            <span className="sr-only">Memuat stok gudang</span>
+            <table className="w-full min-w-[780px] text-left">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  {WAREHOUSE_SKELETON_WIDTHS.map((width, index) => (
+                    <th key={index} className="px-3 py-3">
+                      <Skeleton className={`h-3 ${width}`} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 5 }, (_, row) => (
+                  <tr key={row} className="border-b border-gray-50">
+                    {WAREHOUSE_SKELETON_WIDTHS.map((width, column) => (
+                      <td key={column} className="px-3 py-3">
+                        <Skeleton className={`h-3 ${width}`} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : fifoBatches.length === 0 ? (
           <div className="py-12 text-center text-xs text-gray-400">
             Tidak ada batch yang telah diverifikasi lab untuk kategori ini.
@@ -353,8 +392,8 @@ export default function GudangPage() {
 
       {/* Modal Surat Lab (COA) */}
       {activeBatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-gray-200 pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 p-1 ring-1 ring-black/5">
@@ -381,7 +420,7 @@ export default function GudangPage() {
 
             <div className="mt-5 space-y-5 text-xs text-gray-700">
               {/* Detail Header Surat */}
-              <div className="grid grid-cols-2 gap-4 rounded-2xl bg-[#f8f9f6] p-4 font-mono text-[11px]">
+              <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[#f8f9f6] p-4 font-mono text-[11px] min-[400px]:grid-cols-2 sm:gap-4">
                 <div>
                   <span className="text-gray-400 block font-sans">Batch ID</span>
                   <strong className="text-sm text-[#1c1d22]">{activeBatchModal.batch_id}</strong>
@@ -411,7 +450,7 @@ export default function GudangPage() {
               {/* Tabel Parameter Uji */}
               <div>
                 <h4 className="font-bold text-[#1c1d22] mb-2">Parameter Fisika-Kimia Terverifikasi:</h4>
-                <div className="grid grid-cols-3 gap-2.5 text-center font-mono">
+                <div className="grid grid-cols-1 gap-2.5 text-center font-mono min-[400px]:grid-cols-3">
                   <div className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
                     <span className="text-[10px] text-gray-400 block">Kadar FFA</span>
                     <strong className="text-base text-[#65a30d]">{activeBatchModal.kadar_ffa_percent}%</strong>
@@ -488,8 +527,8 @@ export default function GudangPage() {
 
       {/* Modal Form Distribusi Keluar Gudang */}
       {dispatchModalBatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-gray-200 pb-4">
               <div className="flex items-center gap-2">
                 <Truck className="size-5 text-[#84cc16]" />

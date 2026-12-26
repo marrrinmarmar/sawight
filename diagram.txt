@@ -1,0 +1,442 @@
+PETA KERJA DAN DIAGRAM ARSITEKTUR SAWIGHT
+Tanggal analisis: 2026-12-26
+
+1. RINGKASAN SISTEM
+==================
+Sawight adalah aplikasi dashboard/manajemen Pabrik Kelapa Sawit (PKS) berbasis
+Next.js untuk mencatat bahan baku cair, menjalankan pengujian mutu, mengalokasikan
+batch ke hasil hilirisasi, mengelola gudang/FIFO, serta menampilkan statistik.
+
+Teknologi utama:
+- Frontend dan API internal: Next.js 16, React 19, TypeScript
+- API integrasi eksternal: dua endpoint berversi dengan API key
+- Styling/UI: Tailwind CSS 4, Radix UI, shadcn, Lucide, Recharts
+- Layout UI responsif untuk desktop, tablet, dan ponsel
+- AI/backend terpisah: Python FastAPI, Pandas, scikit-learn
+- Model ML: RandomForestClassifier dalam joblib
+- Penyimpanan aktif Next.js: data/batches.json
+- Penyimpanan analitik Python: PostgreSQL melalui SQLAlchemy
+- Audit log Next.js/Python: event JSON terpisah di data/activity-logs/
+- Migrasi penyimpanan batch bersama ke SQL: tugas tertunda di TASK_LOG.md
+- Launcher Python Windows: ai-service/run-local.cmd
+- Integrasi eksternal opsional: Gemini dan n8n
+
+
+2. PETA AKTIF ROOT WORKSPACE
+============================
+/
+|-- src/
+|   |-- app/
+|   |   |-- layout.tsx              Root layout, font, metadata, global CSS
+|   |   |-- globals.css             Tema dan utilitas visual global
+|   |   |-- (app)/                  Area aplikasi dengan sidebar/topbar
+|   |   |   |-- layout.tsx          Komposisi sidebar + topbar + role provider
+|   |   |   |-- page.tsx            Dashboard overview
+|   |   |   |-- pengelola/page.tsx  Input bahan, berat, hold time, Batch ID
+|   |   |   |-- lab/page.tsx        Uji pH/FFA/viskositas/moisture, COA
+|   |   |   |-- gudang/page.tsx     Sortir grade, status READY/DISPATCHED, FIFO
+|   |   |   |-- batches/page.tsx    Inventaris, pencarian, reset, hapus lot
+|   |   |   |-- simulator/page.tsx  Simulasi evaluasi sampel
+|   |   |   |-- log/page.tsx        Log aktivitas dan riwayat batch
+|   |   |   `-- settings/page.tsx   Status engine dan standar industri
+|   |   `-- api/
+|   |       |-- analysis/route.ts   Proxy evaluasi ke Python AI
+|   |       |-- activity-logs/route.ts GET/DELETE audit log lokal
+|   |       |-- stats/route.ts      Statistik agregat dari store JSON
+|   |       |-- batch/
+|   |       |   |-- route.ts        GET list, POST intake/evaluasi
+|   |       |   |-- [id]/route.ts   GET/PATCH/DELETE batch
+|   |       |   `-- reset/route.ts  Reset ke factory data
+|   |       `-- integrations/v1/
+|   |           |-- intake/route.ts API key: pencatatan batch -> WAITING_LAB
+|   |           `-- quality/route.ts API key: evaluasi mutu -> READY_WAREHOUSE
+|   |-- components/
+|   |   |-- layout/                 Sidebar dan TopBar
+|   |   |-- palm/                   KPI, chart, tabel, COA, threshold
+|   |   `-- ui/                     Komponen dasar shadcn/Radix
+|   `-- lib/
+|       |-- api-client.ts           Wrapper fetch ke route API Next.js
+|       |-- palm-db.ts              Penyimpanan file JSON dan fungsi statistik
+|       |-- palm-engine.ts          Klasifikasi aturan + integrasi Gemini
+|       |-- python-client.ts        HTTP client ke FastAPI Python
+|       |-- activity-log.ts         Tulis/baca/hapus event audit JSON
+|       |-- n8n-client.ts           Integrasi webhook n8n opsional
+|       |-- integration-api.ts      API key, validasi body, warna dan prefix COA
+|       |-- user-role-context.tsx   Switch role dan kontrol navigasi
+|       `-- mock-data.ts, utils.ts
+|
+|-- ai-service/
+|   |-- app.py                      FastAPI: endpoint health dan analisis
+|   |-- db.py                       PostgreSQL init/save/fetch training data
+|   |-- train.py                    Training RandomForest dari DB atau fallback JSON
+|   |-- activity_log.py             Logger event Python ke store audit bersama
+|   |-- run-local.cmd               Launcher mandiri Python untuk Windows
+|   |-- models/palm_classifier.joblib
+|   `-- requirements.txt
+|
+|-- data/
+|   |-- batches.json                Live store aplikasi Next.js
+|   |-- factory.json                Data awal untuk reset dan fallback ML
+|   `-- activity-logs/              Event audit JSON (di-ignore Git)
+|
+|-- public/                         Logo dan aset statis
+|-- package.json                   Skrip Next.js dan dependensi TypeScript
+|-- package-lock.json              Lock dependensi npm
+|-- next.config.ts                 Konfigurasi Next/Turbopack/cache/dev
+|-- tsconfig.json                  Konfigurasi TypeScript
+|-- eslint.config.mjs              Konfigurasi lint
+|-- components.json                Konfigurasi komponen UI
+|-- .env.example                   Contoh variabel API integrasi, Gemini, dan n8n
+|-- .env.local                     Konfigurasi lingkungan lokal (jangan dibagikan)
+|-- API.md                         Panduan endpoint, konfigurasi, dan contoh integrasi
+|-- TASK_LOG.md                    Log migrasi batch JSON ke SQL (belum dikerjakan)
+|-- .next/                         Build/cache/output hasil Next.js
+|-- node_modules/                  Dependensi terpasang
+|-- Diagram seluruh rangka project.drawio.svg
+`-- README.md                      Instruksi dasar Next.js dan URL deployment
+
+
+3. ARSITEKTUR UMUM
+==================
+
+```mermaid
+flowchart LR
+    U[Pengguna browser] --> R{Role aktif}
+    R -->|Super Admin| O[Overview]
+    R -->|Pengelola| P[Pengelola / Pencatatan]
+    R -->|Laboratorium| L[Lab / Pengujian]
+    R -->|Gudang| G[Gudang / Distribusi]
+
+    O --> UI[Next.js App Router]
+    P --> UI
+    L --> UI
+    G --> UI
+
+    UI --> AC[Typed API Client]
+    AC --> BA[/api/batch]
+    AC --> AS[/api/analysis]
+    AC --> ST[/api/stats]
+    UI --> AL[/api/activity-logs GET/DELETE]
+
+    EXT[Server integrator] -->|HTTPS + API key| INT[Integration API v1]
+    INT --> INTAKE[POST /intake]
+    INT --> QUALITY[POST /quality]
+    INTAKE --> DB1
+    QUALITY --> PY1
+
+    BA --> DB1[palm-db.ts]
+    ST --> DB1
+    DB1 <--> JSON[(data/batches.json)]
+
+    BA --> PY1[python-client.ts]
+    AS --> PY1
+    PY1 -->|HTTP 127.0.0.1:8000| PY[FastAPI app.py]
+    PY1 -->|Fallback bila Python gagal| TS[TypeScript rule engine]
+
+    PY --> RULE[Aturan SNI/PORAM<br/>+ kalkulasi nilai/CO2]
+    PY --> ML[RandomForest joblib]
+    PY --> DBS[(PostgreSQL)]
+    ML -->|Training| TR[train.py]
+    TR -->|Dataset utama| DBS
+    TR -->|Fallback| FACT[data/factory.json]
+    PY --> PYLOG[activity_log.py]
+    TR --> PYLOG
+    TS --> TSLOG[activity-log.ts]
+    AL --> TSLOG
+    PYLOG --> LOGS[(data/activity-logs/*.json)]
+    TSLOG --> LOGS
+
+    RULE --> REP[Laporan evaluasi]
+    ML --> CONF[Probabilitas kelas]
+    CONF -->|Kalibrasi confidence saja| REP
+    TS --> REP
+    REP --> PY
+    PY --> PY1
+    PY1 --> BA
+    BA --> JSON
+```
+
+
+4. ALUR KERJA OPERASIONAL
+=========================
+
+Tahap 1 - PENGELOLA
+-------------------
+1. Pengelola memilih/menyediakan Batch ID, lokasi kebun, tanggal panen,
+   jam masuk, berat ton, dan lama penyimpanan.
+2. POST /api/batch mode "pengelola_intake" memanggil palmDb.createFromPengelola().
+3. Batch disimpan ke data/batches.json dengan status WAITING_LAB.
+4. Parameter kualitas masih kosong/belum diuji.
+
+Batch awal:
+  status      = WAITING_LAB
+  category    = MENUNGGU_LAB
+  track_type  = PENDING
+  confidence  = 0
+
+
+Tahap 2 - LABORATORIUM
+----------------------
+1. Lab memilih batch WAITING_LAB.
+2. Lab mengisi warna, viskositas, pH, kadar FFA, moisture, dan berat.
+3. analyzeSample() memanggil POST /api/analysis.
+4. Route Next.js memanggil FastAPI Python /api/analyze.
+5. FastAPI:
+   - Menjalankan aturan klasifikasi SNI/PORAM.
+   - Menjalankan model joblib jika tersedia.
+   - Mencatat sumber analisis, status penggunaan ML, kelas prediksi, dan confidence.
+   - Menggabungkan confidence rule dan ML; rekomendasi utama tetap dipilih aturan Python.
+   - Menghasilkan rekomendasi, kategori, nilai, CO2, dan action_steps.
+   - Menyimpan hasil ke PostgreSQL palm_batches.
+6. Jika Python gagal/timeout, Next.js memakai fallback aturan TypeScript dan
+   mencatat bahwa hasil berasal dari fallback.
+7. Lab menerima evaluasi, membuat nomor COA, lalu PATCH batch:
+   status = READY_WAREHOUSE
+   lab_tested_at, lab_analyst, lab_certificate_no.
+
+
+Tahap 3 - GUDANG/DISTRIBUSI
+---------------------------
+1. Gudang menampilkan batch READY_WAREHOUSE dan DISPATCHED.
+2. Batch disortir berdasarkan kategori/rekomendasi.
+3. FIFO dan antrean barang dievaluasi pada UI gudang.
+4. PATCH batch mengubah status menjadi DISPATCHED.
+5. Data dispatch meliputi waktu, tujuan, dan catatan pengiriman.
+
+
+Diagram status:
+
+```mermaid
+stateDiagram-v2
+    [*] --> WAITING_LAB: Pengelola membuat batch
+    WAITING_LAB --> READY_WAREHOUSE: Lab menguji dan menerbitkan COA
+    READY_WAREHOUSE --> DISPATCHED: Gudang mengeksekusi pengeluaran barang
+    DISPATCHED --> [*]
+
+    WAITING_LAB --> [*]: Batch dihapus
+    READY_WAREHOUSE --> [*]: Batch dihapus/reset
+```
+
+
+5. MESIN KLASIFIKASI
+====================
+Default Path (CPO_DEFAULT):
+- Lama penyimpanan <= 24 jam
+- FFA <= 5%
+- pH 5.5 sampai 6.8
+- Warna "Sangat Merah Kecoklatan" atau "Kuning Emas"
+
+Jika memenuhi mutu prima:
+- FFA <= 2.5%
+- Hold time <= 16 jam
+Hasil: minyak goreng Grade A / SNI 7709.
+Jika tidak: CPO pangan standar / PORAM.
+
+Flex Path (FLEX):
+- Masuk jika parameter default tidak terpenuhi.
+- Bio/Eco-Friendly jika FFA <= 15%, pH >= 4.9, hold time <= 65 jam.
+- Jenis bio dapat menjadi HVO/green diesel, FAME/biodiesel, atau PHA/bioplastik.
+- Produk lain jika memenuhi ambang oleokimia, pakan ternak, kompos, atau biogas.
+
+Kategori final:
+- CPO_DEFAULT
+- BIO_ECO_FRIENDLY
+- OTHER_PRODUCTS
+
+Setiap kategori menghasilkan:
+- Rekomendasi utama dan alternatif
+- Confidence score
+- Estimasi nilai IDR
+- Potensi pengurangan CO2
+- Langkah tindakan pabrik
+- Jalur aliran proses aktif
+
+
+6. LAPISAN MACHINE LEARNING
+===========================
+Training:
+1. fetch_training_data_from_db() mengambil palm_batches PostgreSQL
+   yang sudah terverifikasi atau memiliki kategori.
+2. Jika data kurang dari atau sama dengan 5 baris, train.py memakai
+   data/factory.json sebagai fallback.
+3. Numerik distandardisasi: hold time, viskositas, pH, FFA, moisture, berat.
+4. Warna diencode dengan OneHotEncoder.
+5. RandomForestClassifier dilatih dengan 100 pohon.
+6. Model disimpan ke ai-service/models/palm_classifier.joblib.
+7. Event training mencatat sumber dataset, jumlah sampel, dan status berhasil/gagal.
+
+Inference:
+1. FastAPI memuat joblib.
+2. Input dikirim sebagai pandas DataFrame.
+3. predict_proba() mengambil kelas dengan probabilitas tertinggi.
+4. Kategori/rekomendasi final masih ditentukan oleh aturan di Python.
+5. Confidence akhir = 70% confidence rule + 30% confidence ML.
+6. Jika model/fitur bermasalah, analisis tetap berjalan tanpa ML dan kegagalannya dicatat.
+
+
+7. LAPISAN API INTERNAL
+========================
+
+GET /api/stats
+- Statistik: total batch, tonnage, rata-rata FFA, rata-rata hold time,
+  distribusi CPO/bio/produk lain.
+
+GET /api/batch
+- Mendukung filter: track, category, status, search.
+
+POST /api/batch
+- pengelola_intake: membuat batch WAITING_LAB.
+- mode evaluasi: memanggil Python AI lalu menyimpan hasil ke JSON.
+
+GET /api/batch/[id]
+PATCH /api/batch/[id]
+DELETE /api/batch/[id]
+
+POST /api/batch/reset
+- Mengembalikan data/batches.json ke isi data/factory.json.
+
+GET /api/activity-logs
+- Mengembalikan hingga 500 event audit terbaru dari data/activity-logs/.
+
+DELETE /api/activity-logs
+- Menerima daftar ID log terpilih (maksimal 500) dan menghapus hanya event tersebut.
+- UI meminta konfirmasi; event bahwa penghapusan terjadi tetap dicatat.
+
+
+7B. API INTEGRASI EKSTERNAL
+===========================
+Dokumentasi yang mudah diedit: API.md
+Konfigurasi runtime terpusat: src/lib/integration-api.ts
+Prefix endpoint: /api/integrations/v1
+Autentikasi: SAWIGHT_API_KEY melalui Authorization: Bearer ... atau x-api-key.
+Body JSON maksimal 16 KiB; API key wajib; error memakai HTTP status yang sesuai.
+
+POST /api/integrations/v1/intake
+- Mencatat lokasi, berat, waktu panen/masuk, dan lama simpan.
+- Membuat batch dengan status WAITING_LAB di data/batches.json.
+
+POST /api/integrations/v1/quality
+- Menerima batch_id dan nilai warna, viskositas, pH, FFA, moisture.
+- Hanya menerima batch yang sedang WAITING_LAB.
+- Menghitung rekomendasi melalui Python AI (fallback rule-based jika Python tidak
+  tersedia), menerbitkan COA, menyimpan hasil dan mengubah status ke READY_WAREHOUSE.
+
+Penggunaan jarak jauh:
+- Gunakan domain deployment dan HTTPS; perubahan harus dideploy terlebih dahulu.
+- Kirim API key hanya dari server, jangan disimpan di kode browser atau embed.
+- ESP dapat mengirim template JSON dari API.md; key firmware dapat diekstrak.
+- CORS browser tidak dibuka; integrator frontend harus memanggil backend proxy.
+- URL konfigurasi deployment dan contoh PowerShell tersedia di API.md.
+- Penyimpanan API sekarang data/batches.json; migrasi ke SQL persisten dicatat
+  sebagai TASK-001 di TASK_LOG.md dan belum dikerjakan.
+
+
+POST /api/analysis
+- Menerima parameter sampel.
+- Memanggil Full Python AI.
+- Kembali ke rule-based bila Python tidak tersedia/timeout.
+
+FastAPI Python:
+- GET /
+- POST /predict
+- POST /webhook/predict
+- POST /api/analyze
+
+
+8. SISTEM ROLE
+==============
+Role dikontrol oleh src/lib/user-role-context.tsx dan disimpan di localStorage.
+
+Super Admin (all):
+- Akses semua modul.
+
+Pengelola:
+- /pengelola, /batches, /settings
+- Tanggung jawab membuat lot dan data masuk.
+
+Laboratorium:
+- /lab, /batches, /settings
+- Tanggung jawab uji mutu, evaluasi, dan COA.
+
+Gudang:
+- /gudang, /batches, /settings
+- Tanggung jawab FIFO, status distribusi, dan pengeluaran.
+
+Catatan: kontrol role saat ini bersifat navigasi/UI dan belum terbukti sebagai
+autentikasi backend. Halaman /log ditampilkan dalam mode Super Admin, tetapi
+endpoint API Next.js tidak memvalidasi identitas atau role.
+
+
+9. INTEGRASI DAN FALLBACK
+=========================
+Prioritas evaluasi:
+1. FastAPI Python
+2. Rule-based TypeScript internal bila Python gagal/timeout
+
+Komponen Gemini:
+- Didefinisikan di palm-engine.ts melalui evaluateWithGemini().
+- Route /api/analysis saat ini tidak memanggilnya secara langsung; evaluasi
+  utama adalah Python melalui python-client.ts.
+
+Komponen n8n:
+- Tersedia sebagai client, tetapi tidak menjadi jalur utama pada route saat ini.
+
+PostgreSQL:
+- Dimiliki lapisan Python untuk init/simpan batch dan training.
+- Route Next.js utama menyimpan live store ke data/batches.json,
+  sehingga kedua penyimpanan harus dipahami sebagai dua store paralel.
+
+
+10. KONFIGURASI DAN PELUNCURAN
+==============================
+Frontend Next.js:
+  npm install
+  npm run dev
+  http://localhost:3000
+
+Skrip package.json:
+  npm run dev
+  npm run build
+  npm run start
+  npm run lint
+
+FastAPI:
+  cd ai-service
+  pip install -r requirements.txt
+  uvicorn app:app --reload --port 8000
+
+Windows launcher mandiri:
+  ai-service\run-local.cmd
+  # Mode lokal mengisolasi PostgreSQL; hasil analisis tidak dipersist ke DB.
+
+Training model:
+  cd ai-service
+  python train.py
+
+Variabel penting:
+- PYTHON_AI_URL: URL FastAPI, default 127.0.0.1:8000/api/analyze
+- PYTHON_AI_TIMEOUT_MS: timeout fallback Python
+- GEMINI_API_KEY: integrasi Gemini optional
+- N8N_WEBHOOK_URL/TIMEOUT: integrasi n8n optional
+- DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD untuk Python/PostgreSQL
+
+
+11. HASIL ANALISIS DAN TEMUAN PENTING
+=====================================
+- Inti aplikasi berjalan penuh di Next.js App Router; src/app/api adalah API local.
+- Penyimpanan Next.js nyata adalah data/batches.json, bukan PostgreSQL.
+- FastAPI PostgreSQL menyimpan hasil analisis dari /api/analyze juga, tetapi route
+  Next.js batch tidak secara langsung menulis ke PostgreSQL.
+- Workflow memakai status WAITING_LAB -> READY_WAREHOUSE -> DISPATCHED.
+- Pembatasan role saat ini bersifat client-side dengan localStorage.
+- Model ML berada pada fungsi cross-check, sedangkan rekomendasi utama terutama
+  ditentukan aturan per detik/fisokimia pada FastAPI maupun TypeScript.
+- Halaman /log mencatat aktivitas batch, sumber analisis, event ML/training,
+  dan error. Event Python dan Next.js berbagi file JSON per event.
+- Penghapusan log hanya menghapus ID terpilih dan mempertahankan event audit
+  penghapusan; data batch tidak ikut dihapus.
+- .next dan node_modules adalah artefak build/dependency, bukan source of truth.
+- tsconfig.tsbuildinfo adalah cache TypeScript yang dapat diregenerasi.
+- __pycache__ adalah cache Python yang dapat diabaikan.
+- Diagram SVG yang sudah ada dapat dipakai sebagai representasi visual lama,
+  sedangkan diagram.txt ini berisi peta teknis yang diperbarui dari source.

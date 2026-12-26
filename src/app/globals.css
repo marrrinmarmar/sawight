@@ -192,3 +192,32 @@
   transform: translateY(-2px);
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.08);
 }
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #e9ece7 25%, #f5f6f3 50%, #e9ece7 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.mobile-bottom-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.mobile-bottom-nav > div {
+  scrollbar-width: none;
+}
+.mobile-bottom-nav > div::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+  }
+}

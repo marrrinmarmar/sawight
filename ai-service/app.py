@@ -6,12 +6,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional
 from db import save_batch_to_db, init_db
+from activity_log import write_activity_log
 
 # Pastikan skema tabel di PostgreSQL siap
 try:
     init_db()
 except Exception as e:
     print(f"[DB Init Warning] {e}")
+    write_activity_log(
+        category="system",
+        source="python",
+        actor="Sawight Python AI Service",
+        action="Database startup check failed",
+        target="PostgreSQL",
+        status="warning",
+        details="Python service started, but PostgreSQL initialization failed.",
+        metadata={"error_type": type(e).__name__},
+    )
 
 app = FastAPI(
     title="Sawight AI Engine",
@@ -58,6 +69,10 @@ class EvaluationDetails(BaseModel):
     evaluated_at: str
     engine_version: str
     engine_mode: str
+    analysis_source: str
+    ml_used: bool
+    ml_predicted_category: Optional[str] = None
+    ml_confidence_percent: Optional[float] = None
 
 class FullPalmEvaluation(BaseModel):
     batch_id: str
@@ -277,9 +292,43 @@ def generate_real_report(batch: PalmBatchData, ml_pred: Optional[str], ml_conf: 
             active_flow_paths=active_paths,
             evaluated_at=pd.Timestamp.now().isoformat(),
             engine_version="Sawight Real Report Engine v2.0 (Full Python)",
-            engine_mode="Python Real Report Analyzer + ML"
+            engine_mode="Python Rule-Based Report + ML" if ml_conf is not None else "Python Rule-Based Report (ML unavailable)",
+            analysis_source="python",
+            ml_used=ml_conf is not None,
+            ml_predicted_category=ml_pred,
+            ml_confidence_percent=ml_conf,
         )
     )
+
+@app.middleware("http")
+async def log_api_errors(request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception as error:
+        write_activity_log(
+            category="system",
+            source="python",
+            actor="Sawight Python AI Service",
+            action="API request failed",
+            target=request.url.path,
+            status="error",
+            details="Python API raised an unhandled exception.",
+            metadata={"error_type": type(error).__name__},
+        )
+        raise
+
+    if response.status_code >= 400:
+        write_activity_log(
+            category="system",
+            source="python",
+            actor="Sawight Python AI Service",
+            action="API returned an error",
+            target=request.url.path,
+            status="warning" if response.status_code < 500 else "error",
+            details=f"Python API returned HTTP {response.status_code}.",
+            metadata={"status_code": response.status_code},
+        )
+    return response
 
 @app.get("/")
 def health_check():
@@ -328,18 +377,73 @@ def analyze_batch_report(payload: dict):
             }])
             probs = model.predict_proba(input_df)[0]
             best_idx = probs.argmax()
-            ml_category = model.classes_[best_idx]
+            ml_category = str(model.classes_[best_idx])
             ml_confidence = float(probs[best_idx] * 100)
         except Exception as e:
             print(f"[ML Inference Warning] {e}")
+            write_activity_log(
+                category="system",
+                source="python",
+                actor="Sawight Python AI Service",
+                action="ML inference failed",
+                target=batch.batch_id or "Unassigned batch",
+                status="warning",
+                details="Python generated the report without a successful ML prediction.",
+                metadata={"error_type": type(e).__name__},
+            )
+    else:
+        write_activity_log(
+            category="system",
+            source="python",
+            actor="Sawight Python AI Service",
+            action="ML model unavailable",
+            target=batch.batch_id or "Unassigned batch",
+            status="warning",
+            details="Python generated the report without a local model artifact.",
+            metadata={"error_type": "ModelNotFound"},
+        )
 
     # Generate Full Real Report
     report = generate_real_report(batch, ml_category, ml_confidence)
+    write_activity_log(
+        category="analysis",
+        source="python",
+        actor="Sawight Python AI Service",
+        action="Batch analysis completed",
+        target=report.batch_id,
+        status="success" if ml_confidence is not None else "warning",
+        details=(
+            f"Recommendation selected by Python rules: {report.primary_recommendation}. "
+            + (
+                f"ML predicted {ml_category} at {ml_confidence:.1f}%."
+                if ml_confidence is not None
+                else "ML prediction was unavailable."
+            )
+        ),
+        metadata={
+            "analysis_source": "python",
+            "recommendation_source": "python_rules",
+            "category": report.category,
+            "ml_used": ml_confidence is not None,
+            "ml_predicted_category": ml_category,
+            "ml_confidence_percent": ml_confidence,
+        },
+    )
 
     # Otomatis Simpan ke Database PostgreSQL
     try:
         save_batch_to_db(report.dict())
     except Exception as e:
         print(f"[DB Save Warning] Gagal menyimpan batch ke PostgreSQL: {e}")
+        write_activity_log(
+            category="system",
+            source="python",
+            actor="Sawight Python AI Service",
+            action="Analysis persistence failed",
+            target=report.batch_id,
+            status="warning",
+            details="Analysis succeeded, but saving its report to PostgreSQL failed.",
+            metadata={"error_type": type(e).__name__},
+        )
 
     return report

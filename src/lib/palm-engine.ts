@@ -43,6 +43,10 @@ export type PalmEvaluation = {
     evaluated_at: string;
     engine_version: string;
     engine_mode?: string;
+    analysis_source?: "python" | "typescript_fallback";
+    ml_used?: boolean;
+    ml_predicted_category?: string | null;
+    ml_confidence_percent?: number | null;
   };
 };
 

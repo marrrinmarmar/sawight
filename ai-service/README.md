@@ -6,11 +6,12 @@ Service mandiri untuk melatih model Machine Learning dan melayani webhook n8n se
 
 ## 📁 Struktur Direktori
 
-* **[app.py](file:///d:/Document/Projek/Hackathon%20SENO%20ITS/sawight/ai-service/app.py)**: Server FastAPI yang menerima webhook dari n8n (`POST /webhook/predict`).
-* **[train.py](file:///d:/Document/Projek/Hackathon%20SENO%20ITS/sawight/ai-service/train.py)**: Script pelatihan model Scikit-Learn yang mengambil data dari **PostgreSQL** (dengan fallback otomatis ke `data/factory.json`).
-* **[db.py](file:///d:/Document/Projek/Hackathon%20SENO%20ITS/sawight/ai-service/db.py)**: Pengaturan koneksi SQLAlchemy / PostgreSQL.
+* **[app.py](./app.py)**: Server FastAPI untuk health check dan analisis batch.
+* **[train.py](./train.py)**: Script pelatihan Scikit-Learn dari PostgreSQL atau `data/factory.json`.
+* **[db.py](./db.py)**: Pengaturan koneksi SQLAlchemy / PostgreSQL.
+* **[activity_log.py](./activity_log.py)**: Pencatatan event Python ke audit log JSON bersama.
 * **`models/`**: Tempat file model terlatih (`palm_classifier.joblib`) disimpan.
-* **[requirements.txt](file:///d:/Document/Projek/Hackathon%20SENO%20ITS/sawight/ai-service/requirements.txt)**: Dependensi pustaka Python.
+* **[requirements.txt](./requirements.txt)**: Dependensi pustaka Python.
 
 ---
 
@@ -27,6 +28,14 @@ venv\Scripts\activate
 # Install libraries:
 pip install -r requirements.txt
 ```
+`palm_classifier.joblib` saat ini dibuat dengan scikit-learn 1.9.1. Pertahankan versi ini saat memuat model; jika versi model berubah, latih ulang artefaknya dan sesuaikan pin dependensi.
+
+### Menjalankan servis lokal di Windows tanpa perintah manual
+Klik dua kali `run-local.cmd` dari folder `ai-service`. Script akan menyiapkan virtualenv dan dependensi bila diperlukan, menguji file model lokal, lalu menjalankan FastAPI. Biarkan jendela tetap terbuka dan buka `http://127.0.0.1:8000/docs`.
+
+Mode lokal ini mengarahkan koneksi database ke localhost yang tidak aktif agar pengujian model tidak menyentuh database jaringan. Hasil analisis tetap dikembalikan, tetapi tidak disimpan ke PostgreSQL.
+
+Aktivitas analisis, penggunaan ML, training, dan gangguan Python dicatat sebagai file JSON di `data/activity-logs/`, bersama log aktivitas aplikasi web. Halaman Log menampilkan aktivitas terbaru dan hasil prediksi ML yang benar-benar digunakan. Log ini adalah audit trail, bukan dataset training.
 
 ### 2. Atur Variabel Database (.env)
 Salin `.env.example` menjadi `.env` lalu sesuaikan kredensial PostgreSQL Anda:
@@ -42,7 +51,9 @@ DB_PASSWORD=rahasia
 ```bash
 python train.py
 ```
-*Script ini membaca tabel historis `palm_batches` dari PostgreSQL (atau fallback otomatis ke JSON lokal) dan menghasilkan `models/palm_classifier.joblib`.*
+*Script ini membaca tabel historis `palm_batches` dari PostgreSQL jika tersedia lebih dari lima baris; jika tidak, script memakai `data/factory.json`. Hasil training mencatat sumber dan jumlah sampel pada audit log, lalu menghasilkan `models/palm_classifier.joblib`.*
+
+Model memprediksi kategori dan probabilitas. Pada implementasi saat ini, rekomendasi utama tetap dihasilkan oleh aturan di Python; prediksi ML dicatat dan ikut mengkalibrasi confidence, tetapi tidak menggantikan pemilihan rekomendasi berbasis aturan.
 
 ### 4. Jalankan Service Webhook untuk n8n
 ```bash

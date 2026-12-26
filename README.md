@@ -1,39 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sawight DEMO
 
-## Getting Started
+Dashboard operasional Pabrik Kelapa Sawit untuk pencatatan batch, uji mutu,
+rekomendasi produk, gudang, dan pemantauan aktivitas dengan tampilan responsif
+untuk desktop maupun perangkat mobile.
 
-First, run the development server:
+## Jalankan aplikasi
 
-```bash
+### Next.js
+
+```powershell
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Python AI (opsional, proses terpisah)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Di Windows, klik dua kali `ai-service\run-local.cmd`. Jendela terminal harus
+tetap terbuka. API dan dokumentasi tersedia di:
 
-## Learn More
+- `http://127.0.0.1:8000/`
+- `http://127.0.0.1:8000/docs`
 
-To learn more about Next.js, take a look at the following resources:
+Mode launcher lokal mengarahkan koneksi PostgreSQL ke port lokal yang tidak aktif.
+Analisis tetap berjalan, tetapi laporan tidak disimpan ke PostgreSQL. Untuk
+memakai database, siapkan environment database lalu jalankan FastAPI secara
+manual; lihat [panduan AI service](./ai-service/README.md).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Analisis dan Machine Learning
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+FastAPI memuat model lokal dari `ai-service/models/palm_classifier.joblib`.
+Training dijalankan manual dengan `python train.py`: sumber data, jumlah sampel,
+dan hasil training dicatat di halaman Log. Training menggunakan PostgreSQL jika
+memiliki lebih dari lima baris yang tersedia; selain itu memakai `data/factory.json`.
 
-## Deploy on Vercel
+Prediksi ML dicatat bersama sumber analisis. Saat ini rekomendasi utama tetap
+dipilih oleh aturan Python; prediksi ML tidak menggantikan aturan tersebut.
+Jika Python tidak tersedia, Next.js memakai fallback aturan TypeScript dan
+mencatatnya sebagai fallback.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Audit log
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Halaman Log mencatat aktivitas batch, sumber analisis, penggunaan/prediksi ML,
+training, dan gangguan sistem. Event dari Next.js dan Python disimpan sebagai
+file JSON di `data/activity-logs/`. Halaman mendukung filter, pemilihan banyak
+log, dan penghapusan terkonfirmasi; catatan aksi penghapusan tetap dipertahankan.
 
-## View Pages
-URL Varcel [https://sawight.vercel.app/](https://sawight.vercel.app/)
+Mode role Super Admin saat ini hanya mengatur tampilan UI. Aplikasi belum
+mengautentikasi pengguna atau membatasi endpoint log di server.
+
+## Catatan penyimpanan
+
+Batch dashboard disimpan di `data/batches.json`; layanan Python dapat menyimpan
+hasil ke PostgreSQL. Keduanya masih merupakan penyimpanan terpisah. Lihat
+[TASK_LOG.md](./TASK_LOG.md) untuk rencana migrasi ke database bersama.
+
+Dokumentasi API integrasi eksternal ada di [API.md](./API.md).
