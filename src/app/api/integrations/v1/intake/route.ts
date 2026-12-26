@@ -7,8 +7,6 @@ import {
   parseIntegrationBody,
 } from "@/lib/integration-api";
 
-export const runtime = "nodejs";
-
 export async function POST(request: Request) {
   const authorizationError = authorizeIntegrationRequest(request);
   if (authorizationError) return authorizationError;
