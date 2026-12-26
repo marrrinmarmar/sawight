@@ -1,4 +1,4 @@
-# Sawight
+# Sawight DEMO
 
 Dashboard operasional Pabrik Kelapa Sawit untuk pencatatan batch, uji mutu,
 rekomendasi produk, gudang, dan pemantauan aktivitas dengan tampilan responsif
