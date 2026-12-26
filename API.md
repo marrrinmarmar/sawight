@@ -14,13 +14,16 @@ deployment (misalnya Vercel), lalu redeploy:
 | `SAWIGHT_DEFAULT_LAB_ANALYST` | Tidak | Nama analis default, bawaan `Analis Integrasi API` |
 | `SAWIGHT_COA_PREFIX` | Tidak | Awalan nomor COA, bawaan `COA/API` |
 | `PYTHON_AI_URL` | Tidak | URL FastAPI; evaluator rule-based dipakai jika layanan Python tidak tersedia |
-| `DATABASE_URL` | Ya di production | Connection string PostgreSQL untuk penyimpanan batch persisten |
+| `DATABASE_URL` | Ya di production* | Connection string PostgreSQL untuk penyimpanan batch persisten |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Alternatif `DATABASE_URL` | Parameter koneksi PostgreSQL yang juga dipakai layanan Python |
 
-Di Vercel, tambahkan `DATABASE_URL` pada **Project Settings → Environment Variables**
-menggunakan connection string dari PostgreSQL yang dapat diakses dari internet, lalu
-deploy ulang. Aplikasi membuat tabel `sawight_batches` otomatis. Pada inisialisasi
-pertama, jika tabel masih kosong, batch dari `data/batches.json` di deployment akan
-diimpor. User database harus punya izin membuat tabel serta membaca dan mengubah data.
+*Di Vercel, tambahkan `DATABASE_URL` atau kelima variabel `DB_*` pada **Project
+Settings → Environment Variables**. Gunakan host PostgreSQL yang dapat diakses dari
+Vercel; konfigurasi environment layanan Python tidak otomatis tersedia untuk Next.js.
+Deploy ulang setelah mengatur variabel. Aplikasi membuat tabel `sawight_batches`
+otomatis. Pada inisialisasi pertama, jika tabel masih kosong, batch dari
+`data/batches.json` di deployment akan diimpor. User database harus punya izin
+membuat tabel serta membaca dan mengubah data.
 Untuk pengembangan lokal, `DATABASE_URL` boleh dikosongkan dan aplikasi tetap
 menggunakan `data/batches.json`.
 

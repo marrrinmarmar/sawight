@@ -12,14 +12,7 @@ import { evaluateRuleBased, type PalmEvaluation, type PalmParams } from "./palm-
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "batches.json");
-const databasePool = process.env.DATABASE_URL
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      max: 5,
-      connectionTimeoutMillis: 5000,
-      idleTimeoutMillis: 10000,
-    })
-  : null;
+let databasePool: Pool | null | undefined;
 
 let databaseReady: Promise<void> | null = null;
 
@@ -97,9 +90,61 @@ function persistBatches(batches: PalmBatch[]) {
 }
 
 function getDatabasePool(): Pool | null {
-  if (!databasePool && process.env.NODE_ENV === "production") {
-    throw new Error("DATABASE_URL wajib diatur untuk penyimpanan batch di production.");
+  if (databasePool !== undefined) return databasePool;
+
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (connectionString) {
+    databasePool = new Pool({
+      connectionString,
+      max: 5,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 10000,
+    });
+    return databasePool;
   }
+
+  const host = process.env.DB_HOST?.trim();
+  const portValue = process.env.DB_PORT?.trim();
+  const database = process.env.DB_NAME?.trim();
+  const user = process.env.DB_USER?.trim();
+  const password = process.env.DB_PASSWORD;
+  const port = Number(portValue);
+  const hasAnyDbSetting = [host, portValue, database, user, password].some(
+    (value) => value !== undefined && value !== ""
+  );
+  const hasCompleteDbSettings =
+    Boolean(host && portValue && database && user && password !== undefined) &&
+    Number.isInteger(port) &&
+    port > 0 &&
+    port <= 65535;
+
+  if (hasAnyDbSetting && !hasCompleteDbSettings) {
+    throw new Error(
+      "Konfigurasi PostgreSQL tidak lengkap. Atur DATABASE_URL atau DB_HOST, DB_PORT, DB_NAME, DB_USER, dan DB_PASSWORD."
+    );
+  }
+
+  if (hasCompleteDbSettings) {
+    databasePool = new Pool({
+      host,
+      port,
+      database,
+      user,
+      password,
+      max: 5,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 10000,
+    });
+    return databasePool;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Atur DATABASE_URL atau variabel DB_HOST, DB_PORT, DB_NAME, DB_USER, dan DB_PASSWORD untuk PostgreSQL production."
+    );
+  }
+
+  databasePool = null;
   return databasePool;
 }
 
