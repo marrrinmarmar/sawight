@@ -14,18 +14,14 @@ deployment (misalnya Vercel), lalu redeploy:
 | `SAWIGHT_DEFAULT_LAB_ANALYST` | Tidak | Nama analis default, bawaan `Analis Integrasi API` |
 | `SAWIGHT_COA_PREFIX` | Tidak | Awalan nomor COA, bawaan `COA/API` |
 | `PYTHON_AI_URL` | Tidak | URL FastAPI; evaluator rule-based dipakai jika layanan Python tidak tersedia |
-| `DATABASE_URL` | Ya di production* | Connection string PostgreSQL untuk penyimpanan batch persisten |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Alternatif `DATABASE_URL` | Parameter koneksi PostgreSQL yang juga dipakai layanan Python |
+| `BLOB_READ_WRITE_TOKEN` | Opsional | Hanya untuk pengembangan lokal di luar Vercel; production memakai koneksi Blob/OIDC |
 
-*Di Vercel, tambahkan `DATABASE_URL` atau kelima variabel `DB_*` pada **Project
-Settings → Environment Variables**. Gunakan host PostgreSQL yang dapat diakses dari
-Vercel; konfigurasi environment layanan Python tidak otomatis tersedia untuk Next.js.
-Deploy ulang setelah mengatur variabel. Aplikasi membuat tabel `sawight_batches`
-otomatis. Pada inisialisasi pertama, jika tabel masih kosong, batch dari
-`data/batches.json` di deployment akan diimpor. User database harus punya izin
-membuat tabel serta membaca dan mengubah data.
-Untuk pengembangan lokal, `DATABASE_URL` boleh dikosongkan dan aplikasi tetap
-menggunakan `data/batches.json`.
+Di Vercel, buka **Project → Storage → Create Storage → Blob**, pilih store **Private**,
+lalu hubungkan ke project untuk environment Production dan Preview. Koneksi ini
+menambahkan kredensial OIDC yang dibaca otomatis oleh SDK. Setelah itu deploy ulang.
+Project menggunakan Vercel Blob SDK yang memerlukan Node.js 22 atau lebih baru.
+Untuk pengujian Blob lokal, jalankan `vercel env pull`; tanpa kredensial Blob, lokal
+tetap memakai `data/batches.json`.
 
 Buat kunci acak, misalnya dengan Node.js:
 
@@ -89,8 +85,8 @@ Wajib: `lokasi_kebun`, `lama_penyimpanan_jam` (angka >= 0), dan `berat_ton`
 dikirim, sistem membuat ID otomatis. Jika waktu masuk tidak dikirim, waktu server
 digunakan.
 
-Batch baru disimpan di PostgreSQL pada production dengan status `WAITING_LAB`.
-Penyimpanan lokal memakai `data/batches.json` jika `DATABASE_URL` tidak diatur.
+Batch baru disimpan ke Vercel Blob pada production dengan status `WAITING_LAB`.
+Penyimpanan lokal memakai `data/batches.json` jika kredensial Blob tidak diatur.
 
 ### Template JSON untuk ESP
 
@@ -216,10 +212,11 @@ terpisah dari kontrak integrasi ini.
 
 ## Status penyimpanan
 
-API batch Next.js dan dashboard memakai tabel PostgreSQL `sawight_batches` jika
-`DATABASE_URL` tersedia. `data/batches.json` hanya menjadi penyimpanan lokal dan
-sumber impor awal saat tabel database masih kosong. Layanan Python yang menyimpan
-hasil analisis ke tabel `palm_batches` masih terpisah dari tabel dashboard.
+API batch Next.js dan dashboard memakai Vercel Blob pada deployment Vercel. Setiap
+batch disimpan sebagai objek private terpisah; saat store pertama kali digunakan,
+isi `data/batches.json` diimpor satu kali. Di lokal tanpa kredensial Blob, aplikasi
+tetap memakai `data/batches.json`. PostgreSQL layanan Python tetap terpisah dan tidak
+diperlukan untuk penyimpanan dashboard.
 
 ## API internal — Audit log
 
