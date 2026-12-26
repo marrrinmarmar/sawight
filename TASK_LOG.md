@@ -3,13 +3,13 @@
 Dokumen ini mencatat pekerjaan lanjutan yang sengaja belum dikerjakan agar dapat
 dilanjutkan tanpa mengubah ruang lingkup implementasi saat ini.
 
-## TASK-001 — Migrasi penyimpanan batch dari JSON ke SQL
+## TASK-001 — Migrasi penyimpanan batch ke database bersama
 
-- **Status:** Sebagian selesai; deployment dan penyatuan layanan Python masih pending
+- **Status:** Ditunda; Vercel Blob dipakai sementara untuk dashboard
 - **Prioritas:** Tinggi sebelum penggunaan produksi/serverless
-- **Konteks:** API integrasi dan dashboard saat ini membaca/menulis
-  PostgreSQL melalui tabel `sawight_batches` jika `DATABASE_URL` tersedia.
-  Layanan analisis Python masih memakai tabel `palm_batches` yang terpisah.
+- **Konteks:** API integrasi dan dashboard menyimpan data di Vercel Blob pada
+  deployment Vercel dan `data/batches.json` di lokal. Layanan analisis Python
+  masih memakai PostgreSQL tabel `palm_batches` yang terpisah.
 - **Tujuan:** Gunakan penyimpanan SQL persisten sebagai sumber data bersama bagi
   dashboard Next.js, API pencatatan, API pengujian mutu, dan layanan analisis.
 - **Ruang lingkup saat dikerjakan:**
@@ -23,10 +23,9 @@ dilanjutkan tanpa mengubah ruang lingkup implementasi saat ini.
 - **Kriteria selesai:** Data yang dikirim ESP melalui API tetap tersimpan setelah
   proses aplikasi dimulai ulang atau deployment baru, dan batch yang sama terlihat
   konsisten pada API serta dashboard.
-- **Catatan:** Sampai migrasi selesai, gunakan JSON hanya pada lingkungan dengan
-  disk persisten atau untuk pengujian; jangan menganggap filesystem serverless
-  sebagai penyimpanan tahan lama.
-- **Implementasi Next.js:** Operasi baca/tulis batch memakai PostgreSQL dan
-  mengimpor `data/batches.json` saat tabel pertama kali kosong. Konfigurasikan
-  `DATABASE_URL` pada deployment; penyatuan tabel dengan layanan Python masih
-  menjadi pekerjaan lanjutan.
+- **Catatan:** Blob memberi penyimpanan persisten untuk deployment Vercel, tetapi
+  belum menyatukan dashboard dengan tabel PostgreSQL layanan Python. Jangan gunakan
+  filesystem deployment sebagai penyimpanan tahan lama.
+- **Implementasi sementara Next.js:** Objek private Vercel Blob menyimpan tiap batch
+  terpisah dan mengimpor `data/batches.json` satu kali. Hubungkan private Blob Store
+  ke project Vercel; migrasi SQL bersama masih menjadi pekerjaan lanjutan.

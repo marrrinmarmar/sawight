@@ -52,9 +52,9 @@ mengautentikasi pengguna atau membatasi endpoint log di server.
 
 ## Catatan penyimpanan
 
-Batch dashboard disimpan di PostgreSQL saat `DATABASE_URL` tersedia; di lokal,
-aplikasi tetap dapat memakai `data/batches.json`. Layanan Python masih menyimpan
-hasil analisis di tabel PostgreSQL `palm_batches`, terpisah dari tabel dashboard.
-Lihat [API.md](./API.md) untuk konfigurasi database production.
+Batch dashboard disimpan di Vercel Blob pada production; di lokal tanpa kredensial
+Blob, aplikasi tetap memakai `data/batches.json`. Layanan Python masih memakai
+PostgreSQL untuk hasil analisis, terpisah dari penyimpanan dashboard. Lihat
+[API.md](./API.md) untuk menghubungkan private Blob Store ke Vercel.
 
 Dokumentasi API integrasi eksternal ada di [API.md](./API.md).
