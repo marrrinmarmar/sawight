@@ -1,5 +1,31 @@
 [
   {
+    "batch_id": "LOT-20261226-2206",
+    "lokasi_kebun": "Kebun Riau Afdeling 1 - Blok A-08",
+    "tanggal_panen": "2026-12-26T07:06:00.000Z",
+    "jam_masuk": "2026-12-26T15:06:00.000Z",
+    "lama_penyimpanan_jam": 8,
+    "warna": "Belum Diuji",
+    "viskositas_mPa_s": 0,
+    "pH": 0,
+    "kadar_ffa_percent": 0,
+    "moisture_percent": 0,
+    "berat_ton": 1,
+    "track_type": "PENDING",
+    "category": "MENUNGGU_LAB",
+    "primary_recommendation": "Menunggu Pengujian Lab & Validasi Mutu",
+    "alternate_recommendation": "-",
+    "confidence_score": 0,
+    "ai_explanation": "Bahan cair baru masuk dari ekstraksi pengelola. Mengantre untuk pengujian lab (pH, FFA, viskositas).",
+    "action_steps": [
+      "Ambil sampel representatif dari tangki penampung sementara.",
+      "Lakukan pengujian pH, FFA, kadar air (moisture), dan viskositas di Lab.",
+      "Input hasil pengujian lab untuk alokasi otomatis AI."
+    ],
+    "status": "WAITING_LAB",
+    "created_at": "2026-12-26T15:06:13.411Z"
+  },
+  {
     "batch_id": "LOT-20261031-1602",
     "lokasi_kebun": "Kebun Kaltim Paser - Line 2",
     "tanggal_panen": "2026-10-30T13:59:00.000Z",
