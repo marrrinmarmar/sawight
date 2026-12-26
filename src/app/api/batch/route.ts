@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const newBatch = palmDb.createFromPengelola({
+      const newBatch = await palmDb.createFromPengelola({
         batch_id: payload.batch_id,
         lokasi_kebun: payload.lokasi_kebun,
         tanggal_panen: payload.tanggal_panen,
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     const evaluation = await evaluateWithPython(payload as any, pythonUrl);
 
     // Persist into database store
-    const newBatch = palmDb.create(payload as any, evaluation);
+    const newBatch = await palmDb.create(payload as any, evaluation);
 
     return NextResponse.json(
       {
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status");
     const search = searchParams.get("search");
 
-    let list = palmDb.getAll();
+    let list = await palmDb.getAll();
 
     if (status) {
       list = list.filter((b) => (b.status || "").toUpperCase() === status.toUpperCase());

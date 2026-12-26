@@ -7,7 +7,7 @@ import { writeActivityLog } from "@/lib/activity-log";
  */
 export async function POST(_request: Request) {
   try {
-    const list = palmDb.reset();
+    const list = await palmDb.reset();
     return NextResponse.json({
       success: true,
       message: "Database berhasil direset ke data awal PKS.",

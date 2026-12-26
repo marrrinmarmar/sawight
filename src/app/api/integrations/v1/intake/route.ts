@@ -51,13 +51,14 @@ export async function POST(request: Request) {
       return apiError(400, "Bad Request", "batch_id harus berupa teks 1-100 karakter.");
     }
     batchId = body.batch_id.trim();
-    if (palmDb.getById(batchId)) {
-      return apiError(409, "Conflict", `Batch [${batchId}] sudah ada.`);
-    }
   }
 
   try {
-    const batch = palmDb.createFromPengelola({
+    if (batchId && await palmDb.getById(batchId)) {
+      return apiError(409, "Conflict", `Batch [${batchId}] sudah ada.`);
+    }
+
+    const batch = await palmDb.createFromPengelola({
       batch_id: batchId,
       lokasi_kebun: location,
       tanggal_panen: tanggalPanen ?? undefined,

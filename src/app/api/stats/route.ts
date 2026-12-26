@@ -6,7 +6,7 @@ import { palmDb } from "@/lib/palm-db";
  */
 export async function GET() {
   try {
-    const stats = palmDb.getStatistics();
+    const stats = await palmDb.getStatistics();
     return NextResponse.json({ success: true, data: stats });
   } catch (error) {
     return NextResponse.json(

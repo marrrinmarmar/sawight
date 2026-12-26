@@ -11,7 +11,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const batch = palmDb.getById(id);
+    const batch = await palmDb.getById(id);
     if (!batch) {
       return NextResponse.json(
         { error: "Not Found", message: `Batch dengan ID [${id}] tidak ditemukan.` },
@@ -44,7 +44,7 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await request.json();
-    const updated = palmDb.updateBatch(id, body);
+    const updated = await palmDb.updateBatch(id, body);
     if (!updated) {
       return NextResponse.json(
         { error: "Not Found", message: `Batch [${id}] tidak ditemukan.` },
@@ -80,7 +80,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const success = palmDb.remove(id);
+    const success = await palmDb.remove(id);
     if (!success) {
       return NextResponse.json(
         { error: "Not Found", message: `Batch [${id}] tidak ditemukan atau sudah terhapus.` },

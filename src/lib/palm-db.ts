@@ -1,16 +1,27 @@
 /**
  * PalmQual-AI - Database Persistence Layer (TypeScript port)
- * File-backed repository for palm oil harvest batches.
+ * PostgreSQL-backed repository with a local JSON fallback for development.
  * Mirrors backend/db.js from the original Express implementation.
  */
 
 import fs from "fs";
 import path from "path";
+import { Pool } from "pg";
 import { writeActivityLog } from "./activity-log";
 import { evaluateRuleBased, type PalmEvaluation, type PalmParams } from "./palm-engine";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "batches.json");
+const databasePool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 10000,
+    })
+  : null;
+
+let databaseReady: Promise<void> | null = null;
 
 export type PalmBatch = {
   batch_id: string;
@@ -85,17 +96,110 @@ function persistBatches(batches: PalmBatch[]) {
   }
 }
 
-function getAll(): PalmBatch[] {
-  return loadBatches();
+function getDatabasePool(): Pool | null {
+  if (!databasePool && process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL wajib diatur untuk penyimpanan batch di production.");
+  }
+  return databasePool;
 }
 
-function getById(batchId: string): PalmBatch | null {
-  return loadBatches().find((b) => b.batch_id === batchId) || null;
+function readLegacyBatches(): PalmBatch[] {
+  if (!fs.existsSync(DB_FILE)) return [];
+  const parsed: unknown = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+  if (!Array.isArray(parsed)) {
+    throw new Error("data/batches.json harus berisi array batch.");
+  }
+  return parsed as PalmBatch[];
 }
 
-function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluation): PalmBatch {
-  const batches = loadBatches();
+async function initializeDatabase(pool: Pool): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS sawight_batches (
+      batch_id TEXT PRIMARY KEY,
+      batch_data JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL
+    )
+  `);
 
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(821946271)");
+    const { rows } = await client.query<{ has_batches: boolean }>(
+      "SELECT EXISTS (SELECT 1 FROM sawight_batches) AS has_batches"
+    );
+
+    if (!rows[0].has_batches) {
+      for (const batch of readLegacyBatches()) {
+        await client.query(
+          `INSERT INTO sawight_batches (batch_id, batch_data, created_at)
+           VALUES ($1, $2::jsonb, $3)
+           ON CONFLICT (batch_id) DO NOTHING`,
+          [batch.batch_id, JSON.stringify(batch), batch.created_at || new Date().toISOString()]
+        );
+      }
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function ensureDatabase(pool: Pool): Promise<void> {
+  if (!databaseReady) {
+    databaseReady = initializeDatabase(pool).catch((error: unknown) => {
+      databaseReady = null;
+      throw error;
+    });
+  }
+  await databaseReady;
+}
+
+async function insertBatch(batch: PalmBatch): Promise<void> {
+  const pool = getDatabasePool();
+  if (!pool) {
+    const batches = loadBatches();
+    batches.unshift(batch);
+    persistBatches(batches);
+    return;
+  }
+
+  await ensureDatabase(pool);
+  await pool.query(
+    `INSERT INTO sawight_batches (batch_id, batch_data, created_at)
+     VALUES ($1, $2::jsonb, $3)`,
+    [batch.batch_id, JSON.stringify(batch), batch.created_at]
+  );
+}
+
+async function getAll(): Promise<PalmBatch[]> {
+  const pool = getDatabasePool();
+  if (!pool) return loadBatches();
+
+  await ensureDatabase(pool);
+  const { rows } = await pool.query<{ batch_data: PalmBatch }>(
+    "SELECT batch_data FROM sawight_batches ORDER BY created_at DESC, batch_id DESC"
+  );
+  return rows.map((row) => row.batch_data);
+}
+
+async function getById(batchId: string): Promise<PalmBatch | null> {
+  const pool = getDatabasePool();
+  if (!pool) return loadBatches().find((batch) => batch.batch_id === batchId) || null;
+
+  await ensureDatabase(pool);
+  const { rows } = await pool.query<{ batch_data: PalmBatch }>(
+    "SELECT batch_data FROM sawight_batches WHERE batch_id = $1",
+    [batchId]
+  );
+  return rows[0]?.batch_data ?? null;
+}
+
+async function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluation): Promise<PalmBatch> {
   // Pertahankan batch_id dari data atau evaluasi, jika kosong buat dengan format standar LOT-YYYYMMDD-HHMM
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
@@ -126,9 +230,7 @@ function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluatio
     details: evaluation.details,
   };
 
-  // Prepend to list
-  batches.unshift(newBatch);
-  persistBatches(batches);
+  await insertBatch(newBatch);
   writeActivityLog({
     category: "batch",
     source: "nextjs",
@@ -147,15 +249,14 @@ function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluatio
   return newBatch;
 }
 
-function createFromPengelola(data: {
+async function createFromPengelola(data: {
   batch_id?: string;
   lokasi_kebun: string;
   tanggal_panen?: string;
   jam_masuk: string;
   berat_ton: number;
   lama_penyimpanan_jam: number;
-}): PalmBatch {
-  const batches = loadBatches();
+}): Promise<PalmBatch> {
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
   const timeStr = String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
@@ -188,8 +289,7 @@ function createFromPengelola(data: {
     created_at: new Date().toISOString(),
   };
 
-  batches.unshift(newBatch);
-  persistBatches(batches);
+  await insertBatch(newBatch);
   writeActivityLog({
     category: "batch",
     source: "nextjs",
@@ -202,7 +302,53 @@ function createFromPengelola(data: {
   return newBatch;
 }
 
-function updateBatch(batchId: string, patch: Partial<PalmBatch>): PalmBatch | null {
+async function updateBatch(batchId: string, patch: Partial<PalmBatch>): Promise<PalmBatch | null> {
+  const pool = getDatabasePool();
+  if (pool) {
+    await ensureDatabase(pool);
+    const client = await pool.connect();
+    let previous: PalmBatch | null = null;
+    let updated: PalmBatch | null = null;
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query<{ batch_data: PalmBatch }>(
+        "SELECT batch_data FROM sawight_batches WHERE batch_id = $1 FOR UPDATE",
+        [batchId]
+      );
+      if (!rows[0]) {
+        await client.query("COMMIT");
+        return null;
+      }
+      previous = rows[0].batch_data;
+      updated = { ...previous, ...patch };
+      await client.query(
+        "UPDATE sawight_batches SET batch_data = $2::jsonb WHERE batch_id = $1",
+        [batchId, JSON.stringify(updated)]
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const statusChanged = patch.status !== undefined && patch.status !== previous.status;
+    writeActivityLog({
+      category: "batch",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: statusChanged ? "Status batch berubah" : "Data batch diperbarui",
+      target: batchId,
+      status: "success",
+      details: statusChanged
+        ? `${previous.status} → ${updated.status}`
+        : `Kolom diperbarui: ${Object.keys(patch).join(", ") || "tidak ada perubahan"}.`,
+      metadata: { changed_fields: Object.keys(patch).join(", ") },
+    });
+    return updated;
+  }
+
   const batches = loadBatches();
   const index = batches.findIndex((b) => b.batch_id === batchId);
   if (index === -1) return null;
@@ -229,7 +375,27 @@ function updateBatch(batchId: string, patch: Partial<PalmBatch>): PalmBatch | nu
   return batches[index];
 }
 
-function remove(batchId: string): boolean {
+async function remove(batchId: string): Promise<boolean> {
+  const pool = getDatabasePool();
+  if (pool) {
+    await ensureDatabase(pool);
+    const { rowCount } = await pool.query(
+      "DELETE FROM sawight_batches WHERE batch_id = $1",
+      [batchId]
+    );
+    if (!rowCount) return false;
+    writeActivityLog({
+      category: "batch",
+      source: "nextjs",
+      actor: "Aplikasi Web",
+      action: "Batch dihapus",
+      target: batchId,
+      status: "warning",
+      details: "Batch dihapus dari penyimpanan persisten.",
+    });
+    return true;
+  }
+
   const batches = loadBatches();
   const filtered = batches.filter((b) => b.batch_id !== batchId);
   if (filtered.length === batches.length) return false;
@@ -246,9 +412,32 @@ function remove(batchId: string): boolean {
   return true;
 }
 
-function reset(factoryBatches?: PalmBatch[]): PalmBatch[] {
+async function reset(factoryBatches?: PalmBatch[]): Promise<PalmBatch[]> {
   const factory = factoryBatches?.length ? factoryBatches : getFactoryBatches();
-  persistBatches(factory);
+  const pool = getDatabasePool();
+  if (pool) {
+    await ensureDatabase(pool);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("DELETE FROM sawight_batches");
+      for (const batch of factory) {
+        await client.query(
+          `INSERT INTO sawight_batches (batch_id, batch_data, created_at)
+           VALUES ($1, $2::jsonb, $3)`,
+          [batch.batch_id, JSON.stringify(batch), batch.created_at]
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  } else {
+    persistBatches(factory);
+  }
   writeActivityLog({
     category: "batch",
     source: "nextjs",
@@ -272,8 +461,8 @@ function getFactoryBatches(): PalmBatch[] {
   }
 }
 
-function getStatistics(): PalmStats {
-  const batches = loadBatches();
+async function getStatistics(): Promise<PalmStats> {
+  const batches = await getAll();
   const total = batches.length;
   if (total === 0) {
     return {

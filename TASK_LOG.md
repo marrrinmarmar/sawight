@@ -5,11 +5,11 @@ dilanjutkan tanpa mengubah ruang lingkup implementasi saat ini.
 
 ## TASK-001 — Migrasi penyimpanan batch dari JSON ke SQL
 
-- **Status:** Belum dikerjakan
+- **Status:** Sebagian selesai; deployment dan penyatuan layanan Python masih pending
 - **Prioritas:** Tinggi sebelum penggunaan produksi/serverless
 - **Konteks:** API integrasi dan dashboard saat ini membaca/menulis
-  `data/batches.json`. PostgreSQL sudah digunakan oleh layanan analisis Python,
-  tetapi belum menjadi sumber data bersama untuk seluruh operasi batch.
+  PostgreSQL melalui tabel `sawight_batches` jika `DATABASE_URL` tersedia.
+  Layanan analisis Python masih memakai tabel `palm_batches` yang terpisah.
 - **Tujuan:** Gunakan penyimpanan SQL persisten sebagai sumber data bersama bagi
   dashboard Next.js, API pencatatan, API pengujian mutu, dan layanan analisis.
 - **Ruang lingkup saat dikerjakan:**
@@ -26,3 +26,7 @@ dilanjutkan tanpa mengubah ruang lingkup implementasi saat ini.
 - **Catatan:** Sampai migrasi selesai, gunakan JSON hanya pada lingkungan dengan
   disk persisten atau untuk pengujian; jangan menganggap filesystem serverless
   sebagai penyimpanan tahan lama.
+- **Implementasi Next.js:** Operasi baca/tulis batch memakai PostgreSQL dan
+  mengimpor `data/batches.json` saat tabel pertama kali kosong. Konfigurasikan
+  `DATABASE_URL` pada deployment; penyatuan tabel dengan layanan Python masih
+  menjadi pekerjaan lanjutan.

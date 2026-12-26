@@ -52,8 +52,9 @@ mengautentikasi pengguna atau membatasi endpoint log di server.
 
 ## Catatan penyimpanan
 
-Batch dashboard disimpan di `data/batches.json`; layanan Python dapat menyimpan
-hasil ke PostgreSQL. Keduanya masih merupakan penyimpanan terpisah. Lihat
-[TASK_LOG.md](./TASK_LOG.md) untuk rencana migrasi ke database bersama.
+Batch dashboard disimpan di PostgreSQL saat `DATABASE_URL` tersedia; di lokal,
+aplikasi tetap dapat memakai `data/batches.json`. Layanan Python masih menyimpan
+hasil analisis di tabel PostgreSQL `palm_batches`, terpisah dari tabel dashboard.
+Lihat [API.md](./API.md) untuk konfigurasi database production.
 
 Dokumentasi API integrasi eksternal ada di [API.md](./API.md).

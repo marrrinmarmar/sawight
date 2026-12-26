@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { palmDb } from "@/lib/palm-db";
+import type { PalmBatch } from "@/lib/palm-db";
 import { evaluateWithPython } from "@/lib/python-client";
 import {
   apiError,
@@ -21,7 +22,13 @@ export async function POST(request: Request) {
     return apiError(400, "Bad Request", "batch_id wajib diisi (maksimum 100 karakter).");
   }
 
-  const batch = palmDb.getById(batchId);
+  let batch: PalmBatch | null;
+  try {
+    batch = await palmDb.getById(batchId);
+  } catch (error) {
+    console.error("[Integration API: quality] Gagal memuat batch:", error);
+    return apiError(500, "Internal Server Error", "Batch gagal dimuat.");
+  }
   if (!batch) {
     return apiError(404, "Not Found", `Batch [${batchId}] tidak ditemukan.`);
   }
@@ -87,7 +94,7 @@ export async function POST(request: Request) {
 
     const testedAt = new Date();
     const certificateNo = `${INTEGRATION_API_CONFIG.certificatePrefix}/${testedAt.getFullYear()}/${batchId.replace(/^LOT-/, "")}`;
-    const updatedBatch = palmDb.updateBatch(batchId, {
+    const updatedBatch = await palmDb.updateBatch(batchId, {
       warna,
       viskositas_mPa_s: viskositas,
       pH: ph,

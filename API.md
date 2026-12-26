@@ -14,6 +14,15 @@ deployment (misalnya Vercel), lalu redeploy:
 | `SAWIGHT_DEFAULT_LAB_ANALYST` | Tidak | Nama analis default, bawaan `Analis Integrasi API` |
 | `SAWIGHT_COA_PREFIX` | Tidak | Awalan nomor COA, bawaan `COA/API` |
 | `PYTHON_AI_URL` | Tidak | URL FastAPI; evaluator rule-based dipakai jika layanan Python tidak tersedia |
+| `DATABASE_URL` | Ya di production | Connection string PostgreSQL untuk penyimpanan batch persisten |
+
+Di Vercel, tambahkan `DATABASE_URL` pada **Project Settings → Environment Variables**
+menggunakan connection string dari PostgreSQL yang dapat diakses dari internet, lalu
+deploy ulang. Aplikasi membuat tabel `sawight_batches` otomatis. Pada inisialisasi
+pertama, jika tabel masih kosong, batch dari `data/batches.json` di deployment akan
+diimpor. User database harus punya izin membuat tabel serta membaca dan mengubah data.
+Untuk pengembangan lokal, `DATABASE_URL` boleh dikosongkan dan aplikasi tetap
+menggunakan `data/batches.json`.
 
 Buat kunci acak, misalnya dengan Node.js:
 
@@ -77,7 +86,8 @@ Wajib: `lokasi_kebun`, `lama_penyimpanan_jam` (angka >= 0), dan `berat_ton`
 dikirim, sistem membuat ID otomatis. Jika waktu masuk tidak dikirim, waktu server
 digunakan.
 
-Batch baru disimpan di `data/batches.json` dengan status `WAITING_LAB`.
+Batch baru disimpan di PostgreSQL pada production dengan status `WAITING_LAB`.
+Penyimpanan lokal memakai `data/batches.json` jika `DATABASE_URL` tidak diatur.
 
 ### Template JSON untuk ESP
 
@@ -201,14 +211,12 @@ Kedua endpoint memerlukan API key dan tidak membuka CORS untuk pemanggilan brows
 langsung. Endpoint UI lama (`/api/batch`, `/api/analysis`, dan lainnya) tetap
 terpisah dari kontrak integrasi ini.
 
-## Status penyimpanan dan rencana SQL
+## Status penyimpanan
 
-Saat ini kedua endpoint memakai penyimpanan JSON aktif yang sama dengan aplikasi,
-yaitu `data/batches.json`. Ini sesuai untuk pengujian lokal atau server dengan
-disk persisten. Pada deployment serverless, filesystem lokal bukan penyimpanan
-permanen; migrasi ke database bersama harus diselesaikan sebelum mengandalkan
-data API sebagai penyimpanan produksi jangka panjang. Tugas migrasi tersebut
-dicatat di `TASK_LOG.md`.
+API batch Next.js dan dashboard memakai tabel PostgreSQL `sawight_batches` jika
+`DATABASE_URL` tersedia. `data/batches.json` hanya menjadi penyimpanan lokal dan
+sumber impor awal saat tabel database masih kosong. Layanan Python yang menyimpan
+hasil analisis ke tabel `palm_batches` masih terpisah dari tabel dashboard.
 
 ## API internal — Audit log
 
