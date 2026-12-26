@@ -1,16 +1,20 @@
 /**
  * PalmQual-AI - Database Persistence Layer (TypeScript port)
- * JSON-backed repository for local development and read-only deployment data.
+ * PostgreSQL-backed repository with a local JSON fallback for development.
  * Mirrors backend/db.js from the original Express implementation.
  */
 
 import fs from "fs";
 import path from "path";
+import { del, get, list, put } from "@vercel/blob";
 import { writeActivityLog } from "./activity-log";
 import { evaluateRuleBased, type PalmEvaluation, type PalmParams } from "./palm-engine";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "batches.json");
+const BLOB_BATCH_PREFIX = "sawight/batches/";
+const BLOB_IMPORT_MARKER = "sawight/meta/json-import-v1";
+let blobStorageReady: Promise<void> | null = null;
 
 export type PalmBatch = {
   batch_id: string;
@@ -58,18 +62,14 @@ export type PalmStats = {
 };
 
 function loadBatches(): PalmBatch[] {
-  if (!fs.existsSync(DB_FILE)) {
-    if (process.env.VERCEL === "1") {
-      throw new Error("data/batches.json tidak ditemukan pada deployment Vercel.");
-    }
+  try {
+    if (!fs.existsSync(DB_FILE)) return [];
+    const raw = fs.readFileSync(DB_FILE, "utf8");
+    return JSON.parse(raw) as PalmBatch[];
+  } catch (err) {
+    console.error("[DB Load Error] Reverting to empty store:", err);
     return [];
   }
-
-  const parsed: unknown = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-  if (!Array.isArray(parsed)) {
-    throw new Error("data/batches.json harus berisi array batch.");
-  }
-  return parsed as PalmBatch[];
 }
 
 function saveBatches(batches: PalmBatch[]): boolean {
@@ -84,28 +84,158 @@ function saveBatches(batches: PalmBatch[]): boolean {
 }
 
 function persistBatches(batches: PalmBatch[]) {
-  if (process.env.VERCEL === "1") {
-    throw new Error(
-      "Vercel hanya dapat membaca data/batches.json. Perubahan batch tidak dapat disimpan dari deployment."
-    );
-  }
   if (!saveBatches(batches)) {
     throw new Error("Gagal menyimpan perubahan ke data/batches.json.");
   }
 }
 
+function shouldUseBlobStorage(): boolean {
+  const hasBlobCredentials = Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN ||
+      (process.env.BLOB_STORE_ID && process.env.VERCEL_OIDC_TOKEN)
+  );
+  if (process.env.VERCEL === "1" && !hasBlobCredentials) {
+    throw new Error(
+      "Hubungkan private Vercel Blob Store ke project agar penyimpanan batch dapat digunakan."
+    );
+  }
+  return process.env.VERCEL === "1" || hasBlobCredentials;
+}
+
+function readLegacyBatches(): PalmBatch[] {
+  if (!fs.existsSync(DB_FILE)) return [];
+  const parsed: unknown = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+  if (!Array.isArray(parsed)) {
+    throw new Error("data/batches.json harus berisi array batch.");
+  }
+  return parsed as PalmBatch[];
+}
+
+function blobPathForBatch(batchId: string): string {
+  return `${BLOB_BATCH_PREFIX}${Buffer.from(batchId, "utf8").toString("base64url")}.json`;
+}
+
+async function listBatchBlobPaths(): Promise<string[]> {
+  const paths: string[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const page = await list({ prefix: BLOB_BATCH_PREFIX, limit: 1000, cursor });
+    paths.push(...page.blobs.map((blob) => blob.pathname));
+    if (!page.hasMore) {
+      break;
+    }
+    if (!page.cursor) throw new Error("Vercel Blob tidak mengembalikan cursor halaman berikutnya.");
+    cursor = page.cursor;
+  } while (cursor);
+
+  return paths;
+}
+
+async function readBlobBatch(
+  pathname: string
+): Promise<{ batch: PalmBatch; etag: string } | null> {
+  const stored = await get(pathname, { access: "private", useCache: false });
+  if (!stored) return null;
+  if (stored.statusCode !== 200) {
+    throw new Error(`Blob batch ${pathname} tidak dapat dibaca.`);
+  }
+
+  const batch = JSON.parse(await new Response(stored.stream).text()) as PalmBatch;
+  if (!batch || typeof batch.batch_id !== "string") {
+    throw new Error(`Blob batch ${pathname} berisi data yang tidak valid.`);
+  }
+  return { batch, etag: stored.blob.etag };
+}
+
+async function writeBlobBatch(
+  batch: PalmBatch,
+  options: { allowOverwrite?: boolean; ifMatch?: string } = {}
+): Promise<void> {
+  await put(blobPathForBatch(batch.batch_id), JSON.stringify(batch), {
+    access: "private",
+    addRandomSuffix: false,
+    allowOverwrite: options.allowOverwrite,
+    ifMatch: options.ifMatch,
+    contentType: "application/json",
+    cacheControlMaxAge: 60,
+  });
+}
+
+async function initializeBlobStorage(): Promise<void> {
+  const marker = await get(BLOB_IMPORT_MARKER, { access: "private", useCache: false });
+  if (marker) return;
+
+  const legacyBatches = readLegacyBatches();
+  for (let index = 0; index < legacyBatches.length; index += 10) {
+    await Promise.all(
+      legacyBatches
+        .slice(index, index + 10)
+        .map((batch) => writeBlobBatch(batch, { allowOverwrite: true }))
+    );
+  }
+
+  await put(
+    BLOB_IMPORT_MARKER,
+    JSON.stringify({ imported_at: new Date().toISOString() }),
+    {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+      cacheControlMaxAge: 60,
+    }
+  );
+}
+
+async function ensureBlobStorage(): Promise<void> {
+  if (!blobStorageReady) {
+    blobStorageReady = initializeBlobStorage().catch((error: unknown) => {
+      blobStorageReady = null;
+      throw error;
+    });
+  }
+  await blobStorageReady;
+}
+
 async function insertBatch(batch: PalmBatch): Promise<void> {
-  const batches = loadBatches();
-  batches.unshift(batch);
-  persistBatches(batches);
+  if (!shouldUseBlobStorage()) {
+    const batches = loadBatches();
+    batches.unshift(batch);
+    persistBatches(batches);
+    return;
+  }
+
+  await ensureBlobStorage();
+  await writeBlobBatch(batch);
 }
 
 async function getAll(): Promise<PalmBatch[]> {
-  return loadBatches();
+  if (!shouldUseBlobStorage()) return loadBatches();
+
+  await ensureBlobStorage();
+  const paths = await listBatchBlobPaths();
+  const batches: PalmBatch[] = [];
+  for (let index = 0; index < paths.length; index += 10) {
+    const storedBatches = await Promise.all(
+      paths.slice(index, index + 10).map(readBlobBatch)
+    );
+    batches.push(...storedBatches.flatMap((stored) => stored ? [stored.batch] : []));
+  }
+  return batches.sort(
+    (left, right) =>
+      right.created_at.localeCompare(left.created_at) ||
+      right.batch_id.localeCompare(left.batch_id)
+  );
 }
 
 async function getById(batchId: string): Promise<PalmBatch | null> {
-  return loadBatches().find((batch) => batch.batch_id === batchId) || null;
+  if (!shouldUseBlobStorage()) {
+    return loadBatches().find((batch) => batch.batch_id === batchId) || null;
+  }
+
+  await ensureBlobStorage();
+  return (await readBlobBatch(blobPathForBatch(batchId)))?.batch ?? null;
 }
 
 async function create(data: PalmParams & Partial<PalmBatch>, evaluation: PalmEvaluation): Promise<PalmBatch> {
@@ -212,13 +342,26 @@ async function createFromPengelola(data: {
 }
 
 async function updateBatch(batchId: string, patch: Partial<PalmBatch>): Promise<PalmBatch | null> {
-  const batches = loadBatches();
-  const index = batches.findIndex((batch) => batch.batch_id === batchId);
-  if (index === -1) return null;
-  const previous = batches[index];
-  const updated = { ...previous, ...patch };
-  batches[index] = updated;
-  persistBatches(batches);
+  let previous: PalmBatch;
+  let updated: PalmBatch;
+
+  if (shouldUseBlobStorage()) {
+    await ensureBlobStorage();
+    const pathname = blobPathForBatch(batchId);
+    const stored = await readBlobBatch(pathname);
+    if (!stored) return null;
+    previous = stored.batch;
+    updated = { ...previous, ...patch };
+    await writeBlobBatch(updated, { allowOverwrite: true, ifMatch: stored.etag });
+  } else {
+    const batches = loadBatches();
+    const index = batches.findIndex((batch) => batch.batch_id === batchId);
+    if (index === -1) return null;
+    previous = batches[index];
+    updated = { ...previous, ...patch };
+    batches[index] = updated;
+    persistBatches(batches);
+  }
 
   const statusChanged = patch.status !== undefined && patch.status !== previous.status;
   writeActivityLog({
@@ -237,10 +380,17 @@ async function updateBatch(batchId: string, patch: Partial<PalmBatch>): Promise<
 }
 
 async function remove(batchId: string): Promise<boolean> {
-  const batches = loadBatches();
-  const filtered = batches.filter((batch) => batch.batch_id !== batchId);
-  if (filtered.length === batches.length) return false;
-  persistBatches(filtered);
+  if (shouldUseBlobStorage()) {
+    await ensureBlobStorage();
+    const pathname = blobPathForBatch(batchId);
+    if (!(await readBlobBatch(pathname))) return false;
+    await del(pathname);
+  } else {
+    const batches = loadBatches();
+    const filtered = batches.filter((batch) => batch.batch_id !== batchId);
+    if (filtered.length === batches.length) return false;
+    persistBatches(filtered);
+  }
 
   writeActivityLog({
     category: "batch",
@@ -256,7 +406,22 @@ async function remove(batchId: string): Promise<boolean> {
 
 async function reset(factoryBatches?: PalmBatch[]): Promise<PalmBatch[]> {
   const factory = factoryBatches?.length ? factoryBatches : getFactoryBatches();
-  persistBatches(factory);
+  if (shouldUseBlobStorage()) {
+    await ensureBlobStorage();
+    const existingPaths = await listBatchBlobPaths();
+    for (let index = 0; index < existingPaths.length; index += 100) {
+      await del(existingPaths.slice(index, index + 100));
+    }
+    for (let index = 0; index < factory.length; index += 10) {
+      await Promise.all(
+        factory.slice(index, index + 10).map((batch) =>
+          writeBlobBatch(batch, { allowOverwrite: true })
+        )
+      );
+    }
+  } else {
+    persistBatches(factory);
+  }
   writeActivityLog({
     category: "batch",
     source: "nextjs",

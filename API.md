@@ -14,6 +14,14 @@ deployment (misalnya Vercel), lalu redeploy:
 | `SAWIGHT_DEFAULT_LAB_ANALYST` | Tidak | Nama analis default, bawaan `Analis Integrasi API` |
 | `SAWIGHT_COA_PREFIX` | Tidak | Awalan nomor COA, bawaan `COA/API` |
 | `PYTHON_AI_URL` | Tidak | URL FastAPI; evaluator rule-based dipakai jika layanan Python tidak tersedia |
+| `BLOB_READ_WRITE_TOKEN` | Opsional | Hanya untuk pengembangan lokal di luar Vercel; production memakai koneksi Blob/OIDC |
+
+Di Vercel, buka **Project → Storage → Create Storage → Blob**, pilih store **Private**,
+lalu hubungkan ke project untuk environment Production dan Preview. Koneksi ini
+menambahkan kredensial OIDC yang dibaca otomatis oleh SDK. Setelah itu deploy ulang.
+Project menggunakan Vercel Blob SDK yang memerlukan Node.js 22 atau lebih baru.
+Untuk pengujian Blob lokal, jalankan `vercel env pull`; tanpa kredensial Blob, lokal
+tetap memakai `data/batches.json`.
 
 Buat kunci acak, misalnya dengan Node.js:
 
@@ -77,9 +85,8 @@ Wajib: `lokasi_kebun`, `lama_penyimpanan_jam` (angka >= 0), dan `berat_ton`
 dikirim, sistem membuat ID otomatis. Jika waktu masuk tidak dikirim, waktu server
 digunakan.
 
-Batch baru disimpan ke `data/batches.json` saat berjalan lokal. Di Vercel, file
-JSON hanya dibaca; permintaan yang mengubah batch ditolak karena filesystem
-deployment tidak mendukung penyimpanan persisten.
+Batch baru disimpan ke Vercel Blob pada production dengan status `WAITING_LAB`.
+Penyimpanan lokal memakai `data/batches.json` jika kredensial Blob tidak diatur.
 
 ### Template JSON untuk ESP
 
@@ -205,10 +212,11 @@ terpisah dari kontrak integrasi ini.
 
 ## Status penyimpanan
 
-API batch Next.js dan dashboard membaca data awal dari `data/batches.json`.
-Perubahan batch disimpan ke file tersebut hanya saat berjalan lokal; pada Vercel
-data yang dibaca berasal dari file yang disertakan saat deployment dan tidak dapat
-diubah secara persisten. PostgreSQL layanan Python tetap terpisah.
+API batch Next.js dan dashboard memakai Vercel Blob pada deployment Vercel. Setiap
+batch disimpan sebagai objek private terpisah; saat store pertama kali digunakan,
+isi `data/batches.json` diimpor satu kali. Di lokal tanpa kredensial Blob, aplikasi
+tetap memakai `data/batches.json`. PostgreSQL layanan Python tetap terpisah dan tidak
+diperlukan untuk penyimpanan dashboard.
 
 ## API internal — Audit log
 
