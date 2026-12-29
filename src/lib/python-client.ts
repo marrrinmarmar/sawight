@@ -52,7 +52,8 @@ function buildRuleBasedFallback(
  */
 export async function evaluateWithPython(
   params: PalmParams,
-  overrideUrl?: string
+  overrideUrl?: string,
+  options: { persistResult?: boolean } = {}
 ): Promise<PalmEvaluation> {
   const pythonUrl =
     overrideUrl ||
@@ -84,6 +85,9 @@ export async function evaluateWithPython(
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        ...(options.persistResult === false
+          ? { "x-sawight-persist-result": "false" }
+          : {}),
       },
       body: JSON.stringify(payload),
       signal: controller.signal,

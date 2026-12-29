@@ -6,22 +6,27 @@ berjalan pada deployment Next.js yang sama dengan aplikasi.
 ## Konfigurasi
 
 Atur environment variable di `.env.local` untuk lokal atau di pengaturan environment
-deployment (misalnya Vercel), lalu redeploy:
+server, lalu restart atau deploy ulang:
 
 | Variable | Wajib | Fungsi |
 | --- | --- | --- |
-| `SAWIGHT_API_KEY` | Ya | Kunci rahasia untuk mengakses kedua endpoint |
+| `DATABASE_URL` atau seluruh `DB_*` | Ya di production | Koneksi server-side untuk dashboard, API, dan Python AI |
+| `SAWIGHT_API_KEY` | Ya untuk API integrasi | Kunci rahasia untuk mengakses kedua endpoint integrasi |
 | `SAWIGHT_DEFAULT_LAB_ANALYST` | Tidak | Nama analis default, bawaan `Analis Integrasi API` |
 | `SAWIGHT_COA_PREFIX` | Tidak | Awalan nomor COA, bawaan `COA/API` |
 | `PYTHON_AI_URL` | Tidak | URL FastAPI; evaluator rule-based dipakai jika layanan Python tidak tersedia |
-| `BLOB_READ_WRITE_TOKEN` | Opsional | Hanya untuk pengembangan lokal di luar Vercel; production memakai koneksi Blob/OIDC |
 
-Di Vercel, buka **Project → Storage → Create Storage → Blob**, pilih store **Private**,
-lalu hubungkan ke project untuk environment Production dan Preview. Koneksi ini
-menambahkan kredensial OIDC yang dibaca otomatis oleh SDK. Setelah itu deploy ulang.
-Project menggunakan Vercel Blob SDK yang memerlukan Node.js 22 atau lebih baru.
-Untuk pengujian Blob lokal, jalankan `vercel env pull`; tanpa kredensial Blob, lokal
-tetap memakai `data/batches.json`.
+Isi `DATABASE_URL` dengan connection string PostgreSQL Supabase (gunakan Session
+Pooler dan `sslmode=require`), atau isi kelima variable `DB_HOST`, `DB_PORT`,
+`DB_NAME`, `DB_USER`, dan `DB_PASSWORD`. Jangan gunakan prefix `NEXT_PUBLIC_` dan
+jangan commit nilai rahasia. Untuk lokal, salin `.env.example` menjadi `.env.local`.
+Environment Python lokal membaca `.env.local` yang sama. Pada hosting, atur
+variable sebagai environment server-side.
+
+Saat database pertama kali dipakai, aplikasi membuat tabel `sawight_batches` dan
+`sawight_migrations`, lalu mengimpor `data/batches.json` serta tabel legacy Python
+`palm_batches` satu kali. Tabel `sawight_batches` menjadi sumber data bersama untuk
+dashboard, API batch, dan layanan Python.
 
 Buat kunci acak, misalnya dengan Node.js:
 
@@ -45,12 +50,12 @@ dan prefix COA dikelompokkan di `src/lib/integration-api.ts`.
 Ganti host sesuai domain deployment:
 
 ```text
-Produksi: https://sawight.vercel.app/api/integrations/v1
+Produksi: https://<domain-production>/api/integrations/v1
 Lokal:    http://localhost:3000/api/integrations/v1
 ```
 
 URL produksi hanya tersedia setelah kode ini dideploy dan `SAWIGHT_API_KEY` diatur
-pada environment deployment.
+pada environment server.
 
 Kirim header autentikasi pada setiap request:
 
@@ -85,8 +90,8 @@ Wajib: `lokasi_kebun`, `lama_penyimpanan_jam` (angka >= 0), dan `berat_ton`
 dikirim, sistem membuat ID otomatis. Jika waktu masuk tidak dikirim, waktu server
 digunakan.
 
-Batch baru disimpan ke Vercel Blob pada production dengan status `WAITING_LAB`.
-Penyimpanan lokal memakai `data/batches.json` jika kredensial Blob tidak diatur.
+Batch baru disimpan ke PostgreSQL bersama dengan status `WAITING_LAB`.
+Penyimpanan lokal memakai `data/batches.json` jika koneksi database tidak diatur.
 
 ### Template JSON untuk ESP
 
@@ -104,7 +109,7 @@ mengembalikannya pada `data.batch_id`.
 }
 ```
 
-Kirim ke `POST https://sawight.vercel.app/api/integrations/v1/intake` dengan
+Kirim ke `POST https://<domain-production>/api/integrations/v1/intake` dengan
 header `Authorization: Bearer <SAWIGHT_API_KEY>`. Simpan `data.batch_id` dari
 respons untuk dipakai pada request pengujian mutu berikutnya.
 
@@ -151,7 +156,7 @@ Template body untuk ESP atau integrator lain:
 }
 ```
 
-Kirim ke `POST https://sawight.vercel.app/api/integrations/v1/quality` dengan
+Kirim ke `POST https://<domain-production>/api/integrations/v1/quality` dengan
 header autentikasi yang sama. Nilai `batch_id` harus berasal dari batch yang
 belum diuji.
 
@@ -169,7 +174,7 @@ $intake = @{
 
 $batch = Invoke-RestMethod `
   -Method Post `
-  -Uri "https://sawight.vercel.app/api/integrations/v1/intake" `
+  -Uri "https://<domain-production>/api/integrations/v1/intake" `
   -Headers $headers `
   -ContentType "application/json" `
   -Body $intake
@@ -189,7 +194,7 @@ $quality = @{
 
 Invoke-RestMethod `
   -Method Post `
-  -Uri "https://sawight.vercel.app/api/integrations/v1/quality" `
+  -Uri "https://<domain-production>/api/integrations/v1/quality" `
   -Headers $headers `
   -ContentType "application/json" `
   -Body $quality
@@ -212,11 +217,25 @@ terpisah dari kontrak integrasi ini.
 
 ## Status penyimpanan
 
-API batch Next.js dan dashboard memakai Vercel Blob pada deployment Vercel. Setiap
-batch disimpan sebagai objek private terpisah; saat store pertama kali digunakan,
-isi `data/batches.json` diimpor satu kali. Di lokal tanpa kredensial Blob, aplikasi
-tetap memakai `data/batches.json`. PostgreSQL layanan Python tetap terpisah dan tidak
-diperlukan untuk penyimpanan dashboard.
+Batch dashboard, API, dan hasil analisis Python menggunakan PostgreSQL bersama.
+Di development tanpa konfigurasi PostgreSQL, Next.js memakai `data/batches.json`
+sebagai fallback lokal; production tidak memakai filesystem hosting sebagai
+penyimpanan tahan lama.
+
+## Backup dan rollback
+
+Sebelum koneksi pertama, ambil backup database. Di PowerShell dengan PostgreSQL
+client tools terpasang:
+
+```powershell
+pg_dump --format=custom --file=sawight-before-migration.dump "$env:DATABASE_URL"
+```
+
+Inisialisasi membuat tabel baru dan mengimpor data lama dalam transaksi; tabel
+`palm_batches` dan file `data/batches.json` tidak dihapus. Setelah verifikasi,
+simpan dump tersebut di lokasi aman. Untuk rollback, pulihkan dump ke database
+terpisah terlebih dahulu dan verifikasi hasilnya sebelum mengarahkan aplikasi ke
+database itu. Versi aplikasi Blob lama tidak membaca data baru dari PostgreSQL.
 
 ## API internal — Audit log
 

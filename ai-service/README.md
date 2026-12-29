@@ -37,21 +37,21 @@ Mode lokal ini mengarahkan koneksi database ke localhost yang tidak aktif agar p
 
 Aktivitas analisis, penggunaan ML, training, dan gangguan Python dicatat sebagai file JSON di `data/activity-logs/`, bersama log aktivitas aplikasi web. Halaman Log menampilkan aktivitas terbaru dan hasil prediksi ML yang benar-benar digunakan. Log ini adalah audit trail, bukan dataset training.
 
-### 2. Atur Variabel Database (.env)
-Salin `.env.example` menjadi `.env` lalu sesuaikan kredensial PostgreSQL Anda:
+### 2. Atur Variabel Database
+Untuk development, isi koneksi PostgreSQL di file root `.env.local` (file ini
+diabaikan Git dan dipakai juga oleh Next.js):
 ```ini
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=sawight_db
-DB_USER=postgres
-DB_PASSWORD=rahasia
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/postgres?sslmode=require
 ```
+Alternatifnya, isi seluruh `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan
+`DB_PASSWORD`. Jangan commit nilai kredensial. Pada hosting, atur variable tersebut
+sebagai environment variable server-side.
 
 ### 3. Latih Model ML (Membaca data historis PostgreSQL)
 ```bash
 python train.py
 ```
-*Script ini membaca tabel historis `palm_batches` dari PostgreSQL jika tersedia lebih dari lima baris; jika tidak, script memakai `data/factory.json`. Hasil training mencatat sumber dan jumlah sampel pada audit log, lalu menghasilkan `models/palm_classifier.joblib`.*
+*Script ini membaca data terverifikasi dari tabel bersama `sawight_batches` jika tersedia lebih dari lima baris; jika tidak, script memakai `data/factory.json`. Hasil training mencatat sumber dan jumlah sampel pada audit log, lalu menghasilkan `models/palm_classifier.joblib`.*
 
 Model memprediksi kategori dan probabilitas. Pada implementasi saat ini, rekomendasi utama tetap dihasilkan oleh aturan di Python; prediksi ML dicatat dan ikut mengkalibrasi confidence, tetapi tidak menggantikan pemilihan rekomendasi berbasis aturan.
 

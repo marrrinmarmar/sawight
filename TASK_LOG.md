@@ -5,11 +5,12 @@ dilanjutkan tanpa mengubah ruang lingkup implementasi saat ini.
 
 ## TASK-001 — Migrasi penyimpanan batch ke database bersama
 
-- **Status:** Ditunda; Vercel Blob dipakai sementara untuk dashboard
+- **Status:** Implementasi lokal; menunggu konfigurasi koneksi dan uji Supabase
 - **Prioritas:** Tinggi sebelum penggunaan produksi/serverless
-- **Konteks:** API integrasi dan dashboard menyimpan data di Vercel Blob pada
-  deployment Vercel dan `data/batches.json` di lokal. Layanan analisis Python
-  masih memakai PostgreSQL tabel `palm_batches` yang terpisah.
+- **Konteks:** PR #2 sebelumnya mengganti penyimpanan dashboard dari PostgreSQL
+  ke Vercel Blob. Perubahan ini mengembalikan penyimpanan SQL bersama agar tidak
+  bergantung pada layanan hosting tertentu. Python sebelumnya memakai tabel
+  `palm_batches` yang terpisah.
 - **Tujuan:** Gunakan penyimpanan SQL persisten sebagai sumber data bersama bagi
   dashboard Next.js, API pencatatan, API pengujian mutu, dan layanan analisis.
 - **Ruang lingkup saat dikerjakan:**
@@ -23,9 +24,12 @@ dilanjutkan tanpa mengubah ruang lingkup implementasi saat ini.
 - **Kriteria selesai:** Data yang dikirim ESP melalui API tetap tersimpan setelah
   proses aplikasi dimulai ulang atau deployment baru, dan batch yang sama terlihat
   konsisten pada API serta dashboard.
-- **Catatan:** Blob memberi penyimpanan persisten untuk deployment Vercel, tetapi
-  belum menyatukan dashboard dengan tabel PostgreSQL layanan Python. Jangan gunakan
-  filesystem deployment sebagai penyimpanan tahan lama.
-- **Implementasi sementara Next.js:** Objek private Vercel Blob menyimpan tiap batch
-  terpisah dan mengimpor `data/batches.json` satu kali. Hubungkan private Blob Store
-  ke project Vercel; migrasi SQL bersama masih menjadi pekerjaan lanjutan.
+- **Implementasi lokal:** Next.js dan Python sekarang memakai tabel
+  `sawight_batches`; data dari JSON lokal dan tabel Python lama diimpor satu kali
+  menggunakan penanda migrasi. Kredensial hanya dibaca dari environment.
+- **Validasi tertunda:** Build/lint lokal dapat diuji tanpa secret, tetapi koneksi
+  end-to-end ke Supabase baru dapat diverifikasi setelah pemilik mengisi
+  `DATABASE_URL` di `.env.local` dan menjalankan smoke test.
+- **Batas migrasi:** Kode dapat mengimpor JSON lokal dan tabel PostgreSQL legacy.
+  Batch yang hanya tersimpan di Vercel Blob memerlukan export Blob terlebih dahulu;
+  kode ini tidak dapat mengambil data dari store tanpa akses/kredensialnya.

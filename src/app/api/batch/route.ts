@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { palmDb } from "@/lib/palm-db";
+import type { PalmBatch } from "@/lib/palm-db";
 import { evaluateWithPython } from "@/lib/python-client";
+import type { PalmParams } from "@/lib/palm-engine";
 import { writeActivityLog } from "@/lib/activity-log";
 
 /**
@@ -49,10 +51,15 @@ export async function POST(request: NextRequest) {
     }
 
     const pythonUrl = payload.python_url || process.env.PYTHON_AI_URL;
-    const evaluation = await evaluateWithPython(payload as any, pythonUrl);
+    const evaluation = await evaluateWithPython(payload as PalmParams, pythonUrl, {
+      persistResult: false,
+    });
 
     // Persist into database store
-    const newBatch = await palmDb.create(payload as any, evaluation);
+    const newBatch = await palmDb.create(
+      payload as PalmParams & Partial<PalmBatch>,
+      evaluation
+    );
 
     return NextResponse.json(
       {

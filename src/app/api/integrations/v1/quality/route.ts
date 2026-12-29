@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       pH: ph,
       kadar_ffa_percent: ffa,
       moisture_percent: moisture,
-    });
+    }, undefined, { persistResult: false });
 
     const testedAt = new Date();
     const certificateNo = `${INTEGRATION_API_CONFIG.certificatePrefix}/${testedAt.getFullYear()}/${batchId.replace(/^LOT-/, "")}`;

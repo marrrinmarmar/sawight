@@ -52,9 +52,11 @@ mengautentikasi pengguna atau membatasi endpoint log di server.
 
 ## Catatan penyimpanan
 
-Batch dashboard disimpan di Vercel Blob pada production; di lokal tanpa kredensial
-Blob, aplikasi tetap memakai `data/batches.json`. Layanan Python masih memakai
-PostgreSQL untuk hasil analisis, terpisah dari penyimpanan dashboard. Lihat
-[API.md](./API.md) untuk menghubungkan private Blob Store ke Vercel.
+Batch dashboard, API, dan layanan Python menggunakan tabel PostgreSQL bersama
+`sawight_batches`. Atur `DATABASE_URL` atau seluruh variabel `DB_*` di `.env.local`
+untuk development. Saat koneksi pertama berhasil, aplikasi mengimpor
+`data/batches.json` dan tabel Python lama `palm_batches` satu kali. Tanpa PostgreSQL
+di development, Next.js tetap memakai `data/batches.json`; production memerlukan
+PostgreSQL.
 
 Dokumentasi API integrasi eksternal ada di [API.md](./API.md).

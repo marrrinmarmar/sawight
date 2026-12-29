@@ -24,6 +24,7 @@ set "DB_PORT=1"
 set "DB_NAME=offline"
 set "DB_USER=offline"
 set "DB_PASSWORD=offline"
+set "DATABASE_URL="
 
 cd /d "%SERVICE_DIR%"
 echo Starting the local Sawight AI service at http://127.0.0.1:8000

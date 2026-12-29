@@ -1,7 +1,7 @@
 import os
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional
@@ -342,7 +342,7 @@ def health_check():
 @app.post("/predict", response_model=FullPalmEvaluation)
 @app.post("/webhook/predict", response_model=FullPalmEvaluation)
 @app.post("/api/analyze", response_model=FullPalmEvaluation)
-def analyze_batch_report(payload: dict):
+def analyze_batch_report(payload: dict, request: Request):
     """
     Endpoint Utama Full Python:
     Menerima parameter kualitas CPO langsung dari Web Next.js,
@@ -430,20 +430,20 @@ def analyze_batch_report(payload: dict):
         },
     )
 
-    # Otomatis Simpan ke Database PostgreSQL
-    try:
-        save_batch_to_db(report.dict())
-    except Exception as e:
-        print(f"[DB Save Warning] Gagal menyimpan batch ke PostgreSQL: {e}")
-        write_activity_log(
-            category="system",
-            source="python",
-            actor="Sawight Python AI Service",
-            action="Analysis persistence failed",
-            target=report.batch_id,
-            status="warning",
-            details="Analysis succeeded, but saving its report to PostgreSQL failed.",
-            metadata={"error_type": type(e).__name__},
-        )
+    if request.headers.get("x-sawight-persist-result") != "false":
+        try:
+            save_batch_to_db(report.dict())
+        except Exception as e:
+            print(f"[DB Save Warning] Gagal menyimpan batch ke PostgreSQL: {e}")
+            write_activity_log(
+                category="system",
+                source="python",
+                actor="Sawight Python AI Service",
+                action="Analysis persistence failed",
+                target=report.batch_id,
+                status="warning",
+                details="Analysis succeeded, but saving its report to PostgreSQL failed.",
+                metadata={"error_type": type(e).__name__},
+            )
 
     return report
